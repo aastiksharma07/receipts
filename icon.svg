@@ -3,8 +3,8 @@
   <rect width="512" height="512" rx="112" fill="url(#g)"/>
   <!-- receipt with a torn bottom edge -->
   <path d="M170 130h172a12 12 0 0 1 12 12v236l-24-16-25 16-24-16-25 16-25-16-24 16-25-16-24 16V142a12 12 0 0 1 12-12z" fill="#fff"/>
-  <!-- chat dots in the person colours -->
-  <circle cx="214" cy="200" r="14" fill="#7c3aed"/><circle cx="256" cy="200" r="14" fill="#f97316"/><circle cx="298" cy="200" r="14" fill="#db2777"/>
+  <!-- chat dots -->
+  <circle cx="214" cy="200" r="14" fill="#7c3aed"/><circle cx="256" cy="200" r="14" fill="#7c3aed"/><circle cx="298" cy="200" r="14" fill="#7c3aed"/>
   <rect x="196" y="250" width="120" height="14" rx="7" fill="#ddd0fb"/>
   <rect x="196" y="288" width="80" height="14" rx="7" fill="#ddd0fb"/>
   <!-- warm badge -->
