@@ -36,6 +36,28 @@ test('WhatsApp iPhone, brackets, seconds, LRM marks', () => {
   assert.equal(c.messages[2].a, 'Ravi');
 });
 
+test('iPhone .txt export opened as a file is not mistaken for JSON', async () => {
+  // Starts with "[" like JSON, has CRLF endings, LRM marks and a bidi-wrapped phone number.
+  const text = [
+    '[28/06/26, 6:25:42\u202fPM] Asha Rao: Hello',
+    '[28/06/26, 6:25:47\u202fPM] Asha Rao: Is the room free?',
+    'Second line of the same message',
+    '[28/06/26, 6:28:19\u202fPM] \u202a+91 90000 00000\u202c: \u200eLocation: https://maps.example.com/?q=1,2',
+    '\u200e[28/06/26, 6:28:20\u202fPM] \u202a+91 90000 00000\u202c: \u200eimage omitted',
+    '[28/06/26, 9:54:45\u202fPM] \u202a+91 90000 00000\u202c: No timings',
+  ].join('\r\n');
+  const c = await parseFiles([{ name: '_chat 2.txt', text }]);
+  assert.equal(c.title, 'WhatsApp chat');
+  assert.equal(c.messages.length, 5);
+  assert.deepEqual([...new Set(c.messages.map(m => m.a))], ['Asha Rao', '+91 90000 00000']);
+  assert.equal(c.messages[1].x, 'Is the room free?\nSecond line of the same message');
+  assert.equal(c.messages[3].k, 'media');
+});
+
+test('A broken .json file still says it is not valid JSON', async () => {
+  await assert.rejects(parseFiles([{ name: 'result.json', text: '{"messages": [' }]), /not valid JSON/);
+});
+
 test('WhatsApp US month-first with 12-hour clock', () => {
   const c = parseWhatsApp('12/31/23, 9:41 PM - Sam: hi\n1/2/24, 10:00 AM - Jo: yo');
   assert.equal(c.messages[0].t, local(2023, 11, 31, 21, 41));
