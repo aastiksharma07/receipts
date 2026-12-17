@@ -1,5 +1,5 @@
 // Offline support: cache the app shell, serve it cache-first, refresh in the background.
-const CACHE = 'receipts-v5';
+const CACHE = 'receipts-v6';
 const FILES = ['./', 'index.html', 'css/app.css', 'js/theme.js', 'js/app.js', 'js/parse.js', 'js/stats.js',
   'js/charts.js', 'js/card.js', 'js/sample.js', 'icon.svg', 'icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 
