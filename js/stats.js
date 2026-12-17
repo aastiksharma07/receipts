@@ -375,6 +375,28 @@ function verdicts(s) {
   if (s.streak.len >= 3) out.push({ id: 'streak', title: 'Longest streak',
     line: `${n(s.streak.len)} days in a row, from ${fmtDate(s.streak.from, false)} to ${fmtDate(s.streak.to)}.` });
 
+  // A headline number for each verdict, and in two-person chats the counts behind it for a split bar.
+  const sub = k => p => p.subs[k] || 0;
+  const GET = { carry: p => p.n, starts: p => p.starts, last: p => p.lastWord, double: p => p.doubles,
+    night: p => (p.n ? p.night / p.n : 0), laugh: p => p.laugh, love: p => p.love, sorry: p => p.sorry, thanks: p => p.thanks,
+    q: p => p.questions, calls: p => p.calls, voice: sub('voice'), photo: sub('photo'), viewonce: sub('viewonce'), essay: p => p.avgWords };
+  const by = name => L.find(p => p.name === name);
+  for (const v of out) {
+    const p = v.who && by(v.who);
+    const share = (get) => { const t = L.reduce((x, q) => x + get(q), 0); return t ? pct(get(p) / t) : ''; };
+    v.stat =
+      v.id === 'reply' ? dur(p.replyMedian) :
+      v.id === 'ghost' ? dur(p.maxReply) :
+      v.id === 'silence' ? dur(s.longestGap.ms) :
+      v.id === 'streak' ? `${n(s.streak.len)} days` :
+      v.id === 'trend' ? `${s.trend.change > 0 ? '+' : '−'}${Math.round(Math.abs(s.trend.change) * 100)}%` :
+      v.id === 'essay' ? `${(p.avgWords / Math.max(0.1, Math.min(...L.filter(q => q.n >= 10).map(q => q.avgWords)))).toFixed(1)}×` :
+      v.id === 'night' ? pct(p.night / p.n) :
+      v.id === 'lurk' ? n(p.n) :
+      ['carry', 'starts', 'last'].includes(v.id) ? share(GET[v.id]) :
+      p && GET[v.id] ? n(GET[v.id](p)) : '';
+    if (duo && GET[v.id]) v.split = L.map(q => GET[v.id](q));
+  }
   return out;
 }
 
