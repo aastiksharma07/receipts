@@ -1,6 +1,8 @@
 // Chat export parsers. Everything runs in the browser (or Node for tests).
 // Output: { title, source, messages: [{ t, a, x, k }] } sorted by time.
-//   t = epoch ms, a = author, x = text, k = 'text' | 'media' | 'deleted'
+//   t = epoch ms, a = author, x = text, k = 'text' | 'media' | 'deleted' | 'call'
+//   media also has sub: 'photo' | 'video' | 'voice' | 'sticker' | 'gif' | 'document' | 'contact' | 'location' | 'viewonce' | 'other'
+//   calls have video (bool), missed (bool) and dur (seconds)
 
 const LRM = /[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
 
@@ -17,6 +19,31 @@ const WA_SYSTEM = [
 ];
 const WA_MEDIA = /^(<media omitted>|<attached: .*>|.*\.(jpe?g|png|webp|gif|mp4|opus|mp3|m4a|pdf|vcf|docx?) \(file attached\)|(image|video|audio|sticker|gif|document|contact card) omitted|.*document omitted|null)$/i;
 const WA_DELETED = /^(this message was deleted|you deleted this message|message deleted)\.?$/i;
+// Placeholders WhatsApp writes in place of a message it could not export. Not real text.
+const WA_SKIP = /^(waiting for this message|this message can't be displayed|this message couldn't be|you can't see this message|null$)/i;
+
+// Work out what kind of non-text message a line is, or null if it is ordinary text.
+export function classifyWhatsApp(low) {
+  // View-once photos and videos: desktop exports write a whole sentence instead of the media.
+  if (/^(you received a view once message|view once (photo|video|message|voice message|audio) omitted|<view once (photo|video|message|voice message) omitted>)/.test(low)) return { k: 'media', sub: 'viewonce' };
+  const call = /^(missed )?(group )?(voice|video) call(?:[.,]?\s*(?:(\d+)\s*(sec|min|hr|hour)s?)?(?:\s*(\d+)\s*(sec|min)s?)?)?/.exec(low);
+  if (call && low.length < 60) {
+    const unit = u => (u === 'hr' || u === 'hour' ? 3600 : u === 'min' ? 60 : 1);
+    const dur = (call[4] ? +call[4] * unit(call[5]) : 0) + (call[6] ? +call[6] * unit(call[7]) : 0);
+    return { k: 'call', video: call[3] === 'video', missed: !!call[1] || /no answer|declined|tap to call back/.test(low), dur };
+  }
+  if (/^location: https?:\/\//.test(low) || /^live location shared/.test(low)) return { k: 'media', sub: 'location' };
+  if (!WA_MEDIA.test(low)) return null;
+  const sub =
+    /image|photo|\.(jpe?g|png|webp)\b|-photo-/.test(low) ? 'photo' :
+    /video|\.mp4\b|-video-/.test(low) ? 'video' :
+    /audio|voice|ptt|\.(opus|mp3|m4a)\b|-audio-/.test(low) ? 'voice' :
+    /sticker|\.webp/.test(low) ? 'sticker' :
+    /gif/.test(low) ? 'gif' :
+    /document|\.(pdf|docx?)\b/.test(low) ? 'document' :
+    /contact|\.vcf\b/.test(low) ? 'contact' : 'other';
+  return { k: 'media', sub };
+}
 
 export function parseWhatsApp(text, title = 'WhatsApp chat') {
   const lines = text.replace(/\r\n?/g, '\n').replace(/[\u202f\u00a0]/g, ' ').split('\n');
@@ -64,14 +91,15 @@ export function parseWhatsApp(text, title = 'WhatsApp chat') {
     const marked = /^\u200e/.test(body);
     body = body.replace(LRM, '').trim();
     const low = body.toLowerCase();
-    let k = 'text';
-    if (WA_MEDIA.test(low)) k = 'media';
-    else if (WA_DELETED.test(low)) k = 'deleted';
-    else if (marked && WA_SYSTEM.some(s => low.includes(s))) continue;
-    else if (/^messages and calls are end-to-end encrypted/.test(low)) continue;
-    if (k === 'text' && /^\u200e?<this message was edited>$/i.test(body)) continue;
+    if (WA_SKIP.test(low)) continue;
+    const kind = classifyWhatsApp(low);
+    if (kind) { messages.push({ t, a: author, x: '', ...kind }); continue; }
+    if (WA_DELETED.test(low)) { messages.push({ t, a: author, x: '', k: 'deleted' }); continue; }
+    if (marked && WA_SYSTEM.some(s => low.includes(s))) continue;
+    if (/^messages and calls are end-to-end encrypted/.test(low)) continue;
+    if (/^<this message was edited>$/i.test(body)) continue;
     body = body.replace(/\s*<this message was edited>$/i, '');
-    messages.push({ t, a: author, x: k === 'text' ? body : '', k });
+    messages.push({ t, a: author, x: body, k: 'text' });
   }
   return finish({ title, source: 'WhatsApp', messages });
 }
@@ -98,12 +126,19 @@ export function parseTelegram(json) {
   if (!chat?.messages) return null;
   const flat = v => (typeof v === 'string' ? v : Array.isArray(v) ? v.map(flat).join('') : v?.text ?? '');
   const messages = [];
+  const TG_SUB = { voice_message: 'voice', audio_file: 'voice', video_message: 'video', video_file: 'video', sticker: 'sticker', animation: 'gif' };
   for (const m of chat.messages) {
-    if (m.type !== 'message' || !m.from) continue;
     const t = m.date_unixtime ? +m.date_unixtime * 1000 : Date.parse(m.date);
+    if (m.type === 'service' && m.action === 'phone_call' && m.actor) {
+      messages.push({ t, a: m.actor, x: '', k: 'call', video: false, missed: m.discard_reason === 'missed' || m.discard_reason === 'busy', dur: m.duration_seconds || 0 });
+      continue;
+    }
+    if (m.type !== 'message' || !m.from) continue;
     const x = flat(m.text).trim();
     const media = m.media_type || m.photo || m.file || m.sticker_emoji;
-    messages.push({ t, a: m.from, x: media && !x ? '' : x, k: media && !x ? 'media' : 'text' });
+    if (media && !x) {
+      messages.push({ t, a: m.from, x: '', k: 'media', sub: m.photo ? 'photo' : TG_SUB[m.media_type] || (m.file ? 'document' : 'other') });
+    } else messages.push({ t, a: m.from, x, k: 'text' });
   }
   return finish({ title: chat.name || 'Telegram chat', source: 'Telegram', messages });
 }
@@ -123,13 +158,19 @@ export function parseMeta(jsons) {
     for (const m of j.messages) {
       const media = m.photos || m.videos || m.audio_files || m.gifs || m.sticker || m.files;
       let x = m.content ? unMojibake(m.content) : '';
+      const a = unMojibake(m.sender_name);
       if (/^(liked a message|reacted .* to your message)$/i.test(x)) continue;
-      const deleted = m.is_unsent;
-      messages.push({
-        t: m.timestamp_ms, a: unMojibake(m.sender_name),
-        x: deleted || (media && !m.content) ? '' : x,
-        k: deleted ? 'deleted' : media && !m.content ? 'media' : 'text',
-      });
+      if ('call_duration' in m) {
+        messages.push({ t: m.timestamp_ms, a, x: '', k: 'call', video: /video/i.test(x), missed: !m.call_duration, dur: m.call_duration || 0 });
+        continue;
+      }
+      if (m.is_unsent) { messages.push({ t: m.timestamp_ms, a, x: '', k: 'deleted' }); continue; }
+      if (media && !m.content) {
+        const sub = m.photos ? 'photo' : m.videos ? 'video' : m.audio_files ? 'voice' : m.gifs ? 'gif' : m.sticker ? 'sticker' : 'document';
+        messages.push({ t: m.timestamp_ms, a, x: '', k: 'media', sub });
+        continue;
+      }
+      messages.push({ t: m.timestamp_ms, a, x, k: 'text' });
     }
   }
   const title = unMojibake(list[0].title || 'Instagram chat');
@@ -206,7 +247,7 @@ export async function parseFiles(files) {
     if (/\.json$/i.test(f.name)) throw new Error(`${f.name} is not valid JSON.`);
   }
   if (jsons.length) {
-    const tg = jsons.find(j => j.messages?.[0] && 'date' in j.messages[0] || j.chats);
+    const tg = jsons.find(j => j.chats || (j.messages?.[0] && ('date' in j.messages[0] || 'date_unixtime' in j.messages[0])));
     if (tg) { const r = parseTelegram(tg); if (r) return r; }
     const meta = parseMeta(jsons);
     if (meta) return meta;
