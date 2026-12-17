@@ -150,6 +150,19 @@ function viewChat() {
   return { ...chat, title: 'Chat report', messages: chat.messages.map(m => ({ ...m, a: map.get(m.a) })) };
 }
 
+// Person colour classes: c1…c6 by rank, then grey for everyone else.
+const colourOf = new Map();
+const cls = name => colourOf.get(name) || 'c0';
+
+function avatar(name, extra = '') {
+  const letter = [...(name || '?').replace(/^[^\p{L}\p{N}]+/u, '')][0] || '?';
+  return h('span', { class: `avatar ${cls(name)} ${extra}`, 'aria-hidden': 'true' }, h('span', { text: letter }));
+}
+
+function block(title, wide, ...kids) {
+  return h('section', { class: 'blk' + (wide ? ' wide' : '') }, title && h('h2', { class: 'group-h', text: title }), ...kids);
+}
+
 function render() {
   const c = viewChat();
   const last = c.messages[c.messages.length - 1].t;
@@ -160,40 +173,65 @@ function render() {
   if (!stats) { root.append(h('p', { class: 'meta', text: 'No messages in this period.' })); return; }
   const s = stats;
   const duo = s.people.length === 2;
+  colourOf.clear();
+  s.people.slice(0, 6).forEach((p, i) => colourOf.set(p.name, 'c' + (i + 1)));
 
-  // Lede and meta line
-  root.append(
+  /* ---- Summary column ---- */
+  const main = h('div', { class: 'rep-main' });
+
+  main.append(
     h('p', { class: 'lede report-lede', text: s.lede }),
     h('p', { class: 'meta', text: `${s.source} · ${fmtDate(s.first)} to ${fmtDate(s.last)} · ${n(s.spanDays)} days` }),
+    h('div', { class: 'stats' },
+      h('div', { class: 'stat' }, h('b', { text: n(s.total) }), h('span', { text: 'Messages' })),
+      h('div', { class: 'stat' }, h('b', { text: n(s.activeDays) }), h('span', { text: 'Days talked' })),
+      h('div', { class: 'stat hi' }, h('b', { text: s.perDay < 10 ? s.perDay.toFixed(1) : n(s.perDay) }), h('span', { text: 'A day' }))),
   );
 
-  // Effort split
+  // Who's here: doubles as the colour legend for the charts.
+  const shown = s.people.slice(0, 6);
+  const rest = s.people.slice(6);
+  const share = h('ul', { class: 'people card' },
+    shown.map(p => {
+      const fill = h('i');
+      fill.style.width = (p.share * 100).toFixed(1) + '%';
+      return h('li', { class: 'person ' + cls(p.name) }, avatar(p.name),
+        h('div', { class: 'who' },
+          h('div', { class: 'who-top' }, h('strong', { text: p.name }), h('b', { text: Math.round(p.share * 100) + '%' })),
+          h('div', { class: 'track' }, fill),
+          h('small', { text: `${n(p.n)} messages · ${n(p.words)} words` })));
+    }),
+    rest.length > 0 && h('li', { class: 'person c0' }, avatar('+'),
+      h('div', { class: 'who' }, h('strong', { text: `${rest.length} more people` }),
+        h('small', { text: `${n(rest.reduce((t, p) => t + p.n, 0))} messages between them` }))));
+  main.append(block(s.people.length > 2 ? "Who's here" : 'Who sends what', false, share));
+
   if (duo) {
     const e = effortSplit(s);
     const [a, b] = s.people;
-    const bar = h('div', { class: 'split-bar', role: 'img', 'aria-label': `${a.name} ${e[0]}%, ${b.name} ${e[1]}%` }, h('i'));
-    bar.firstChild.style.width = e[0] + '%';
-    root.append(
-      h('h2', { class: 'group-h', text: 'Effort split' }),
+    const bar = h('div', { class: 'split-bar', role: 'img', 'aria-label': `${a.name} ${e[0]}%, ${b.name} ${e[1]}%` }, h('i', { class: 'c1' }), h('i', { class: 'c2' }));
+    bar.children[0].style.width = e[0] + '%';
+    bar.children[1].style.width = e[1] + '%';
+    main.append(block('Effort split', false,
       h('div', { class: 'card split' },
         h('div', { class: 'split-names' },
-          h('span', {}, a.name + ' ', h('b', { text: e[0] + '%' })),
-          h('span', {}, h('b', { text: e[1] + '%' }), ' ' + b.name)),
+          h('span', { class: 'c1' }, h('b', { text: e[0] + '%' }), ' ' + a.name),
+          h('span', { class: 'c2' }, b.name + ' ', h('b', { text: e[1] + '%' }))),
         bar),
-      h('p', { class: 'hint', text: 'A mix of who sends more, who texts first, who replies faster and who writes more.' }),
-    );
+      h('p', { class: 'hint', text: 'A mix of who sends more, who texts first, who replies faster and who writes more.' })));
   }
 
-  // Verdicts
-  root.append(
-    h('h2', { class: 'group-h', text: 'The verdicts' }),
-    h('div', { class: 'verdicts' }, s.verdicts.map(v => h('div', { class: 'verdict' }, h('strong', { text: v.title }), h('p', { text: v.line })))),
-  );
+  main.append(block('The verdicts', false,
+    h('div', { class: 'verdicts' }, s.verdicts.map(v => h('div', { class: 'verdict' },
+      v.who ? avatar(v.who, 'sm') : h('span', { class: 'avatar sm c0', 'aria-hidden': 'true' }, h('span', { text: v.id === 'streak' ? '🔥' : '⏸' })),
+      h('div', {}, h('strong', { text: v.title }), h('p', { text: v.line })))))));
 
-  // Receipt
+  /* ---- Detail column ---- */
+  const side = h('div', { class: 'rep-side' });
+
   const rows = [
     ...s.people.slice(0, 6).map(p => [`Messages from ${p.name}`, n(p.n), `${Math.round(p.share * 100)}% · ${n(p.words)} words`]),
-    s.people.length > 6 && ['Everyone else', n(s.people.slice(6).reduce((t, p) => t + p.n, 0)), `${s.people.length - 6} more people`],
+    rest.length && ['Everyone else', n(rest.reduce((t, p) => t + p.n, 0)), `${rest.length} more people`],
     ['Words', n(s.words)],
     ['Photos, videos and files', n(s.media)],
     ['Links shared', n(s.links)],
@@ -204,59 +242,56 @@ function render() {
     ['Messages a day', s.perDay.toFixed(1)],
     s.busiest && ['Busiest day', n(s.busiest.n), fmtDate(s.busiest.date)],
   ].filter(Boolean);
-  root.append(
-    h('h2', { class: 'group-h', text: 'The receipt' }),
+  side.append(block('The receipt', false,
     h('div', { class: 'card receipt' },
       h('div', { class: 'receipt-h' },
         h('span', {}, h('strong', { text: s.title }), h('small', { text: `${s.people.length} people · ${s.source}` })),
         h('time', { text: new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) })),
       h('table', {}, h('tbody', {},
         rows.map(([label, val, sub]) => h('tr', {}, h('th', { scope: 'row' }, label, sub && h('small', { text: sub })), h('td', { text: val }))),
-        h('tr', { class: 'total' }, h('th', { scope: 'row', text: 'Total messages' }), h('td', { text: n(s.total) }))))),
-  );
+        h('tr', { class: 'total' }, h('th', { scope: 'row', text: 'Total messages' }), h('td', { text: n(s.total) })))))));
 
-  // Side by side
-  root.append(h('h2', { class: 'group-h', text: s.people.length > 3 ? 'Everyone' : 'Side by side' }), sideBySide(s));
+  side.append(block(s.people.length > 3 ? 'Everyone' : 'Side by side', s.people.length > 3, sideBySide(s)));
 
-  // When
+  // Series for stacked charts: top five people, then everyone else.
+  const top5 = s.people.slice(0, 5);
+  const others = s.people.slice(5);
+  const series = key => [
+    ...top5.map(p => ({ cls: cls(p.name), values: p[key] })),
+    others.length && { cls: 'c0', values: others.reduce((acc, p) => acc.map((v, i) => v + p[key][i]), new Array(others[0][key].length).fill(0)) },
+  ].filter(Boolean);
+  const legend = () => h('div', { class: 'legend' },
+    top5.map(p => h('span', { class: cls(p.name) }, h('i'), p.name)),
+    others.length > 0 && h('span', { class: 'c0' }, h('i'), 'Everyone else'));
+
   const allHours = new Array(24).fill(0);
   s.people.forEach(p => p.hours.forEach((v, i) => (allHours[i] += v)));
-  root.append(
-    h('h2', { class: 'group-h', text: 'When you talk' }),
+  side.append(block('When you talk', true,
     h('div', { class: 'card chart' }, heatmap(s.heat)),
-    h('p', { class: 'hint', text: 'Darker squares mean more messages at that hour.' }),
-    h('div', { class: 'card chart', id: 'hoursChart' }, hours(allHours)),
-  );
-  root.lastChild.style.marginTop = '12px';
+    h('p', { class: 'hint', text: 'Stronger colour means more messages at that hour.' })));
+  side.append(block('By hour', false, h('div', { class: 'card chart' }, hours(allHours, series('hours')), legend())));
   if (s.months.length > 1) {
-    root.append(h('h2', { class: 'group-h', text: 'Month by month' }), h('div', { class: 'card chart' }, monthly(s.months)));
+    side.append(block('Month by month', false, h('div', { class: 'card chart' }, monthly(s.months, series('months')), legend())));
   }
 
-  // Words and emojis
   if (s.topWords.length) {
-    root.append(
-      h('h2', { class: 'group-h', text: 'Most used words' }),
-      h('div', { class: 'chips' }, s.topWords.slice(0, 18).map(([w, c]) => h('span', { class: 'chip' }, w, h('span', { text: n(c) })))),
-    );
+    side.append(block('Most used words', false,
+      h('div', { class: 'chips' }, s.topWords.slice(0, 18).map(([w, c], i) => h('span', { class: 'chip' + (i < 3 ? ' hot' : '') }, w, h('span', { text: n(c) }))))));
   }
   if (s.topEmoji.length) {
-    root.append(
-      h('h2', { class: 'group-h', text: 'Most used emojis' }),
-      h('div', { class: 'chips' }, s.topEmoji.slice(0, 10).map(([e, c]) => h('span', { class: 'chip' }, e, h('span', { text: n(c) })))),
-    );
+    side.append(block('Most used emojis', false,
+      h('div', { class: 'chips' }, s.topEmoji.slice(0, 12).map(([e, c]) => h('span', { class: 'chip emo' }, e, h('span', { text: n(c) }))))));
   }
   const sig = s.people.slice(0, 8).filter(p => p.signature.length || p.topEmoji.length);
   if (sig.length) {
-    root.append(
-      h('h2', { class: 'group-h', text: 'Signature words' }),
-      h('div', { class: 'card' }, sig.map(p => h('div', { class: 'who' },
-        h('strong', { text: p.name }),
-        h('p', { text: [p.signature.map(([w]) => w).join(', '), p.topEmoji.slice(0, 3).map(([e]) => e).join(' ')].filter(Boolean).join(' · ') || '—' })))),
-      h('p', { class: 'hint', text: 'Words each person uses far more than anyone else.' }),
-    );
+    side.append(block('Signature words', true,
+      h('ul', { class: 'people card' }, sig.map(p => h('li', { class: 'person' }, avatar(p.name),
+        h('div', { class: 'who' },
+          h('strong', { text: p.name }),
+          h('small', { text: [p.signature.map(([w]) => w).join(', '), p.topEmoji.slice(0, 3).map(([e]) => e).join(' ')].filter(Boolean).join(' · ') || '—' }))))),
+      h('p', { class: 'hint', text: 'Words each person uses far more than anyone else.' })));
   }
 
-  // Tools
   const tools = h('div', { class: 'tools' },
     h('button', { class: 'link', type: 'button', 'data-share': '', text: 'Save as image' }),
     h('button', { class: 'link', type: 'button', 'data-open': '', text: 'Open another chat' }),
@@ -264,7 +299,9 @@ function render() {
   tools.querySelector('[data-share]').addEventListener('click', share);
   tools.querySelector('[data-open]').addEventListener('click', () => fileInput.click());
   tools.querySelector('[data-opts]').addEventListener('click', () => { $('#anon').click(); });
-  root.append(tools, h('p', { class: 'footer', text: 'Read on this device. Nothing was uploaded.' }));
+  main.append(tools);
+
+  root.append(h('div', { class: 'rep' }, main, side), h('p', { class: 'foot', text: 'Read on this device. Nothing was uploaded.' }));
 }
 
 function sideBySide(s) {
@@ -286,13 +323,13 @@ function sideBySide(s) {
   let table;
   if (L.length <= 3) {
     table = h('table', {},
-      h('thead', {}, h('tr', {}, h('th', { scope: 'col', text: '' }), L.map(p => h('th', { scope: 'col', text: p.name, title: p.name })))),
+      h('thead', {}, h('tr', {}, h('th', { scope: 'col', text: '' }), L.map(p => h('th', { scope: 'col', title: p.name }, h('span', { class: 'th-who' }, avatar(p.name, 'xs'), p.name))))),
       h('tbody', {}, metrics.map(([label, f]) => h('tr', {}, h('th', { scope: 'row', text: label }), L.map(p => h('td', { text: f(p) }))))));
   } else {
     const cols = metrics.filter(([l]) => ['Messages', 'Share', 'Words each', 'Usual reply time', 'Texted first', 'Late night'].includes(l));
     table = h('table', {},
       h('thead', {}, h('tr', {}, h('th', { scope: 'col', text: 'Name' }), cols.map(([l]) => h('th', { scope: 'col', text: l })))),
-      h('tbody', {}, L.map(p => h('tr', {}, h('th', { scope: 'row', text: p.name }), cols.map(([, f]) => h('td', { text: f(p) }))))));
+      h('tbody', {}, L.map(p => h('tr', {}, h('th', { scope: 'row' }, h('span', { class: 'th-who' }, avatar(p.name, 'xs'), p.name)), cols.map(([, f]) => h('td', { text: f(p) }))))));
   }
   return h('div', { class: 'history' }, table);
 }
