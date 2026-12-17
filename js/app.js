@@ -223,7 +223,6 @@ function render() {
 
   main.append(block('The verdicts', false,
     h('div', { class: 'verdicts' }, s.verdicts.map(v => h('div', { class: 'verdict' },
-      v.who ? avatar(v.who, 'sm') : h('span', { class: 'avatar sm c0', 'aria-hidden': 'true' }, h('span', { text: v.id === 'streak' ? '🔥' : '⏸' })),
       h('div', {}, h('strong', { text: v.title }), h('p', { text: v.line })))))));
 
   /* ---- Detail column ---- */
@@ -276,7 +275,7 @@ function render() {
 
   if (s.topWords.length) {
     side.append(block('Most used words', false,
-      h('div', { class: 'chips' }, s.topWords.slice(0, 18).map(([w, c], i) => h('span', { class: 'chip' + (i < 3 ? ' hot' : '') }, w, h('span', { text: n(c) }))))));
+      h('div', { class: 'chips' }, s.topWords.slice(0, 18).map(([w, c]) => h('span', { class: 'chip' }, w, h('span', { text: n(c) }))))));
   }
   if (s.topEmoji.length) {
     side.append(block('Most used emojis', false,
