@@ -53,7 +53,14 @@ export function makeSample(now = new Date()) {
       const len = 3 + Math.floor(r() * 18);
       for (let i = 0; i < len; i++) {
         const x = r();
-        if (x < 0.04) push(t, who, '<Media omitted>');
+        if (x < 0.04) {
+          const y = r();
+          push(t, who, who === 'Kabir' && y < 0.45 ? 'PTT-' + stamp(t).slice(0, 8).replace(/\D/g, '') + '-WA0001.opus (file attached)'
+            : y < 0.7 ? 'IMG-' + stamp(t).slice(0, 8).replace(/\D/g, '') + '-WA0002.jpg (file attached)'
+            : y < 0.8 && who === 'Meera' ? 'View once photo omitted'
+            : y < 0.9 ? 'STK-' + stamp(t).slice(0, 8).replace(/\D/g, '') + '-WA0003.webp (file attached)'
+            : '<Media omitted>');
+        }
         else if (x < 0.05) push(t, who, 'This message was deleted');
         else if (x < 0.06 && who === 'Meera') push(t, who, 'look https://maps.example.com/cafe');
         else push(t, who, pick(LINES[who]) + (who === 'Meera' && r() < 0.08 ? ' ' + pick(LINES.Meera) : ''));
@@ -62,6 +69,12 @@ export function makeSample(now = new Date()) {
         const wait = next === 'Kabir' ? 2 + r() * 22 : 0.5 + r() * 4;
         t.setTime(t.getTime() + wait * 60e3 + (same && r() < 0.1 ? 40 * 60e3 : 0));
         who = next;
+      }
+      // Now and then a call at the end of a session
+      if (r() < 0.05) {
+        t.setTime(t.getTime() + 60e3);
+        const missed = r() < 0.3;
+        push(t, r() < 0.6 ? 'Kabir' : 'Meera', missed ? 'Missed voice call' : `${r() < 0.25 ? 'Video' : 'Voice'} call, ${3 + Math.floor(r() * 40)} min`);
       }
       // Kabir stays up late
       if (h === 23 && r() < 0.5) {
