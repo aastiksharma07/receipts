@@ -452,7 +452,14 @@ async function share() {
   if (!stats) return;
   const s = stats;
   const range = `${new Date(s.first).toLocaleDateString('en-IN', { month: 'short', year: 'numeric', timeZone: 'UTC' })} – ${new Date(s.last).toLocaleDateString('en-IN', { month: 'short', year: 'numeric', timeZone: 'UTC' })}`;
-  const blob = await drawCard({ ...s, ledeNamed: s.lede }, { effort: s.people.length === 2 ? s.effort : null, range });
+  const c = s.calls;
+  const numbers = [
+    // A group's headline already gives the total, so show the pace instead.
+    s.lede.includes(n(s.total)) ? [s.perDay < 10 ? s.perDay.toFixed(1) : n(Math.round(s.perDay)), 'a day'] : [n(s.total), 'messages'],
+    [n(s.activeDays), 'days talked'],
+    c.seconds > 0 ? [minsText(c.seconds), 'on calls'] : [dur(s.replyMedian), 'usual reply'],
+  ];
+  const blob = await drawCard(s, { headline: s.lede, numbers, range });
   const file = new File([blob], 'chat-receipt.png', { type: 'image/png' });
   if (navigator.canShare?.({ files: [file] }) && matchMedia('(pointer: coarse)').matches) {
     try { await navigator.share({ files: [file], title: 'Chat receipt' }); return; } catch (e) { if (e.name === 'AbortError') return; }
