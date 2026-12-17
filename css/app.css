@@ -40,6 +40,7 @@ a { color: var(--accent); }
             border-radius: 10px; background: none; color: var(--ink); cursor: pointer; }
 .icon-btn:hover, .icon-btn[aria-expanded="true"] { background: var(--line); }
 .brand { display: flex; align-items: center; gap: 8px; }
+.brand span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .brand svg { width: 24px; height: 24px; flex: none; }
 
 /* Views */
@@ -134,13 +135,25 @@ body:not([data-view="report"]) .report-only { display: none !important; }
 .receipt tr.total th { border-bottom-left-radius: 13px; }
 .receipt tr.total td { border-bottom-right-radius: 13px; }
 
-.history { border: 1px solid var(--line); border-radius: 14px; background: var(--surface); overflow-x: auto; }
-.history table { width: 100%; border-collapse: collapse; font-size: 14px; }
-.history th, .history td { padding: 10px 12px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+.history { border: 1px solid var(--line); border-radius: 14px; background: var(--surface); overflow: hidden; }
+.history table { width: 100%; border-collapse: collapse; font-size: 14px; table-layout: fixed; }
+.history .col-label { width: 40%; }
+.history table.three .col-label { width: 31%; }
+.history table.three th, .history table.three td { padding: 9px 6px; font-size: 13px; }
+.history table.three th:first-child { padding-left: 12px; }
+.history table.three td:last-child, .history table.three th:last-child { padding-right: 12px; }
+.history th, .history td { padding: 10px 12px; border-bottom: 1px solid var(--line); text-align: left; overflow-wrap: anywhere; }
 .history thead th { color: var(--muted); font-weight: 500; }
 .history tbody th { font-weight: 400; color: var(--muted); }
-.history td { text-align: right; font-variant-numeric: tabular-nums; }
-.history thead th:not(:first-child) { text-align: right; max-width: 9em; overflow: hidden; text-overflow: ellipsis; }
+.history td { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.history thead th:not(:first-child) { text-align: right; }
+.history .th-who { max-width: 100%; justify-content: flex-end; }
+.ellip { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Group comparison: facts wrap under each name */
+.facts { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 4px 0 0; font-size: 13px; color: var(--muted); }
+.facts div { display: flex; gap: 4px; }
+.facts dd { margin: 0; color: var(--ink); font-variant-numeric: tabular-nums; }
 .history tr:last-child th, .history tr:last-child td { border-bottom: 0; }
 
 .chart { padding: 12px; }

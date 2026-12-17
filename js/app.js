@@ -250,7 +250,7 @@ function render() {
         rows.map(([label, val, sub]) => h('tr', {}, h('th', { scope: 'row' }, label, sub && h('small', { text: sub })), h('td', { text: val }))),
         h('tr', { class: 'total' }, h('th', { scope: 'row', text: 'Total messages' }), h('td', { text: n(s.total) })))))));
 
-  side.append(block(s.people.length > 3 ? 'Everyone' : 'Side by side', s.people.length > 3, sideBySide(s)));
+  side.append(block(s.people.length > 3 ? 'Everyone' : 'Side by side', s.people.length >= 3, sideBySide(s)));
 
   // Series for stacked charts: top five people, then everyone else.
   const top5 = s.people.slice(0, 5);
@@ -319,18 +319,22 @@ function sideBySide(s) {
     ['Media', p => n(p.media)],
     ['Longest message', p => n(p.longest) + ' words'],
   ];
-  let table;
   if (L.length <= 3) {
-    table = h('table', {},
-      h('thead', {}, h('tr', {}, h('th', { scope: 'col', text: '' }), L.map(p => h('th', { scope: 'col', title: p.name }, h('span', { class: 'th-who' }, avatar(p.name, 'xs'), p.name))))),
+    // Fixed columns that wrap, so the table always fits its card.
+    const table = h('table', { class: L.length === 3 ? 'fit three' : 'fit' },
+      h('colgroup', {}, h('col', { class: 'col-label' }), L.map(() => h('col'))),
+      h('thead', {}, h('tr', {}, h('th', { scope: 'col', text: '' }),
+        L.map(p => h('th', { scope: 'col', title: p.name }, h('span', { class: 'th-who' }, avatar(p.name, 'xs'), h('span', { class: 'ellip', text: p.name })))))),
       h('tbody', {}, metrics.map(([label, f]) => h('tr', {}, h('th', { scope: 'row', text: label }), L.map(p => h('td', { text: f(p) }))))));
-  } else {
-    const cols = metrics.filter(([l]) => ['Messages', 'Share', 'Words each', 'Usual reply time', 'Texted first', 'Late night'].includes(l));
-    table = h('table', {},
-      h('thead', {}, h('tr', {}, h('th', { scope: 'col', text: 'Name' }), cols.map(([l]) => h('th', { scope: 'col', text: l })))),
-      h('tbody', {}, L.map(p => h('tr', {}, h('th', { scope: 'row' }, h('span', { class: 'th-who' }, avatar(p.name, 'xs'), p.name)), cols.map(([, f]) => h('td', { text: f(p) }))))));
+    return h('div', { class: 'history' }, table);
   }
-  return h('div', { class: 'history' }, table);
+  // Groups: one row per person with their numbers wrapped underneath. Nothing scrolls sideways.
+  const pick = ['Messages', 'Share', 'Usual reply time', 'Texted first', 'Late night', 'Words each'];
+  const cols = metrics.filter(([l]) => pick.includes(l));
+  return h('ul', { class: 'people card everyone' }, L.map(p => h('li', { class: 'person' }, avatar(p.name),
+    h('div', { class: 'who' },
+      h('strong', { text: p.name }),
+      h('dl', { class: 'facts' }, cols.map(([l, f]) => h('div', {}, h('dt', { text: l }), h('dd', { text: f(p) }))))))));
 }
 
 /* ---------- Share image ---------- */
