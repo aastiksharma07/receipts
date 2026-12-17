@@ -168,7 +168,7 @@ function block(title, { wide = false, order = 0, hint } = {}, ...kids) {
 }
 
 const fmtNum = x => (Number.isInteger(x) ? n(x) : x < 1 ? Math.round(x * 100) + '%' : x.toFixed(1));
-const MEDIA_NAMES = { photo: 'Photos', video: 'Videos', voice: 'Voice notes', sticker: 'Stickers', gif: 'GIFs', document: 'Documents', contact: 'Contacts', location: 'Locations', viewonce: 'View once', other: 'Other media' };
+const MEDIA_NAMES = { photo: 'Photos', video: 'Videos', voice: 'Voice notes', sticker: 'Stickers', gif: 'GIFs', document: 'Documents', contact: 'Contacts', location: 'Locations', viewonce: 'View-once photos and videos', other: 'Other media' };
 const DAY_NAMES = ['Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays', 'Sundays'];
 const minsText = sec => { const m = Math.round(sec / 60); return m >= 120 ? `${(m / 60).toFixed(1).replace(/\.0$/, '')} hr` : `${m} min`; };
 
