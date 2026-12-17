@@ -58,6 +58,36 @@ test('A broken .json file still says it is not valid JSON', async () => {
   await assert.rejects(parseFiles([{ name: 'result.json', text: '{"messages": [' }]), /not valid JSON/);
 });
 
+test('View-once messages, calls and placeholders are not counted as typed text', async () => {
+  const text = [
+    '[01/07/26, 9:00:00 PM] Asha: hi',
+    '[01/07/26, 9:00:05 PM] Ravi: \u200eYou received a view once message. For added privacy, you can only open it on your phone.',
+    '[01/07/26, 9:00:06 PM] Ravi: \u200eview once photo omitted',
+    '[01/07/26, 9:00:07 PM] Asha: did you see that view once?',
+    '[01/07/26, 9:01:00 PM] Asha: \u200eMissed voice call',
+    '[01/07/26, 9:05:00 PM] Ravi: \u200eVideo call, \u200e1 hr 5 min',
+    '[01/07/26, 9:06:00 PM] Asha: Waiting for this message. This may take a while.',
+    '[01/07/26, 9:07:00 PM] Ravi: \u200eaudio omitted',
+    '[01/07/26, 9:07:30 PM] Ravi: \u200esticker omitted',
+  ].join('\n');
+  const c = await parseFiles([{ name: '_chat.txt', text }]);
+  assert.deepEqual(c.messages.map(m => m.k + (m.sub ? ':' + m.sub : '')),
+    ['text', 'media:viewonce', 'media:viewonce', 'text', 'call', 'call', 'media:voice', 'media:sticker']);
+  const calls = c.messages.filter(m => m.k === 'call');
+  assert.deepEqual(calls.map(m => [m.missed, m.video, m.dur]), [[true, false, 0], [false, true, 3900]]);
+});
+
+test('Telegram calls and voice notes', async () => {
+  const json = { name: 'x', messages: [
+    { type: 'service', date_unixtime: '1704103200', actor: 'Asha', action: 'phone_call', duration_seconds: 125 },
+    { type: 'message', date_unixtime: '1704103260', from: 'Ravi', text: '', media_type: 'voice_message', file: 'a.ogg' },
+  ] };
+  const c = await parseFiles([{ name: 'result.json', text: JSON.stringify(json) }]);
+  assert.equal(c.messages[0].k, 'call');
+  assert.equal(c.messages[0].dur, 125);
+  assert.equal(c.messages[1].sub, 'voice');
+});
+
 test('WhatsApp US month-first with 12-hour clock', () => {
   const c = parseWhatsApp('12/31/23, 9:41 PM - Sam: hi\n1/2/24, 10:00 AM - Jo: yo');
   assert.equal(c.messages[0].t, local(2023, 11, 31, 21, 41));
@@ -174,4 +204,26 @@ function zip(files) {
 test('Per-person monthly counts add up to the month totals', () => {
   const s = analyse(parseWhatsApp(makeSample(new Date(2026, 0, 1))));
   s.months.forEach((m, i) => assert.equal(s.people.reduce((t, p) => t + p.months[i], 0), m.n));
+});
+
+test('Calls are kept out of message counts and reported on their own', () => {
+  const lines = [
+    '[01/07/26, 9:00:00 PM] Asha: hi',
+    '[01/07/26, 9:01:00 PM] Asha: \u200eVoice call, \u200e12 min',
+    '[01/07/26, 9:30:00 PM] Ravi: \u200eMissed voice call',
+    '[01/07/26, 9:31:00 PM] Ravi: hey',
+  ].join('\n');
+  const s = analyse(parseWhatsApp(lines));
+  assert.equal(s.total, 2);
+  assert.equal(s.calls.total, 2);
+  assert.equal(s.calls.missed, 1);
+  assert.equal(s.calls.seconds, 720);
+});
+
+test('Activity series covers every message and picks a sensible unit', () => {
+  const s = analyse(parseWhatsApp(makeSample(new Date(2026, 0, 1))));
+  assert.equal(s.series.unit, 'week');
+  assert.equal(s.series.points.reduce((t, p) => t + p.n, 0), s.total);
+  assert.equal(s.replyBuckets.length, 5);
+  assert.equal(s.weekdays.reduce((a, b) => a + b), s.total);
 });

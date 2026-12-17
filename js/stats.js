@@ -33,7 +33,10 @@ const dayKey = t => { const d = new Date(t); return d.getFullYear() * 10000 + (d
 const top = (map, n) => [...map].sort((a, b) => b[1] - a[1]).slice(0, n);
 
 export function analyse(chat, { from = -Infinity, to = Infinity } = {}) {
-  const msgs = chat.messages.filter(m => m.t >= from && m.t <= to);
+  const inRange = chat.messages.filter(m => m.t >= from && m.t <= to);
+  // Calls are logged in the chat but are not messages: keep them apart.
+  const callList = inRange.filter(m => m.k === 'call');
+  const msgs = inRange.filter(m => m.k !== 'call');
   if (!msgs.length) return null;
 
   const people = new Map();
@@ -42,7 +45,7 @@ export function analyse(chat, { from = -Infinity, to = Infinity } = {}) {
     if (!p) {
       p = { name: a, n: 0, words: 0, chars: 0, emoji: 0, media: 0, deleted: 0, links: 0, questions: 0,
             night: 0, starts: 0, lastWord: 0, doubles: 0, replies: [], longest: 0,
-            wordMap: new Map(), emojiMap: new Map(), monthMap: new Map(), laugh: 0, love: 0, sorry: 0, thanks: 0, hours: new Array(24).fill(0) };
+            wordMap: new Map(), emojiMap: new Map(), monthMap: new Map(), subs: {}, maxReply: 0, calls: 0, laugh: 0, love: 0, sorry: 0, thanks: 0, hours: new Array(24).fill(0) };
       people.set(a, p);
     }
     return p;
@@ -54,6 +57,13 @@ export function analyse(chat, { from = -Infinity, to = Infinity } = {}) {
   const words = new Map();
   const emojis = new Map();
   let convs = 0, longestGap = { ms: 0 }, prev = null;
+  let conv = null, longestConv = null;
+  const convSizes = [];
+  const endConv = () => {
+    if (!conv) return;
+    convSizes.push(conv.n);
+    if (!longestConv || conv.n > longestConv.n) longestConv = conv;
+  };
 
   for (const m of msgs) {
     const p = P(m.a);
@@ -68,7 +78,7 @@ export function analyse(chat, { from = -Infinity, to = Infinity } = {}) {
     days.set(dk, (days.get(dk) || 0) + 1);
     if (d.getHours() < 5) p.night++;
 
-    if (m.k === 'media') p.media++;
+    if (m.k === 'media') { p.media++; const sub = m.sub || 'other'; p.subs[sub] = (p.subs[sub] || 0) + 1; }
     else if (m.k === 'deleted') p.deleted++;
     else {
       const x = m.x;
@@ -94,24 +104,37 @@ export function analyse(chat, { from = -Infinity, to = Infinity } = {}) {
 
     // Conversation flow
     if (!prev || m.t - prev.t > GAP) {
+      endConv();
+      conv = { n: 0, from: m.t, to: m.t, by: m.a };
       convs++;
       p.starts++;
       if (prev) people.get(prev.a).lastWord++;
     } else if (prev.a !== m.a) {
       p.replies.push(m.t - prev.t);
+      if (m.t - prev.t > p.maxReply) p.maxReply = m.t - prev.t;
     } else if (m.t - prev.t > DOUBLE) {
       p.doubles++;
     }
+    conv.n++; conv.to = m.t;
     if (prev && m.t - prev.t > longestGap.ms) longestGap = { ms: m.t - prev.t, from: prev.t, to: m.t, by: m.a };
     prev = m;
   }
   people.get(prev.a).lastWord++;
+  endConv();
+
+  // Reply speed buckets, for everyone together and per person.
+  const BUCKETS = [60e3, 5 * 60e3, 30 * 60e3, 2 * 3600e3, Infinity];
+  const bucket = arr => { const b = new Array(BUCKETS.length).fill(0); for (const r of arr) b[BUCKETS.findIndex(x => r <= x)]++; return b; };
+  const allReplies = [...people.values()].flatMap(p => p.replies);
+  const replyBuckets = bucket(allReplies);
 
   const total = msgs.length;
   const list = [...people.values()].sort((a, b) => b.n - a.n);
   for (const p of list) {
     p.share = p.n / total;
     p.replyMedian = median(p.replies);
+    p.replyBuckets = bucket(p.replies);
+    p.quick = p.replies.length ? p.replies.filter(r => r <= 5 * 60e3).length / p.replies.length : 0;
     p.avgWords = p.n - p.media - p.deleted ? p.words / (p.n - p.media - p.deleted) : 0;
     p.topEmoji = top(p.emojiMap, 5);
     // Signature words: used a lot by this person, rarely by others.
@@ -148,12 +171,69 @@ export function analyse(chat, { from = -Infinity, to = Infinity } = {}) {
 
   const sum = key => list.reduce((s, p) => s + p[key], 0);
 
+  // Calls
+  for (const c of callList) if (people.has(c.a)) people.get(c.a).calls++;
+  const calls = {
+    total: callList.length,
+    missed: callList.filter(c => c.missed).length,
+    video: callList.filter(c => c.video).length,
+    seconds: callList.reduce((t, c) => t + (c.dur || 0), 0),
+    longest: callList.reduce((a, c) => (!a || (c.dur || 0) > a.dur ? c : a), null),
+  };
+
+  // Media by type
+  const mediaSubs = {};
+  for (const p of list) for (const k in p.subs) mediaSubs[k] = (mediaSubs[k] || 0) + p.subs[k];
+
+  // Weekdays (Mon first) and hours, from the heatmap
+  const weekdays = [1, 2, 3, 4, 5, 6, 0].map(d => heat[d].reduce((a, b) => a + b, 0));
+  const hoursAll = new Array(24).fill(0);
+  heat.forEach(row => row.forEach((v, h) => (hoursAll[h] += v)));
+  const busiestHour = hoursAll.indexOf(Math.max(...hoursAll));
+  const weekend = (weekdays[5] + weekdays[6]) / total;
+
+  // Trend: the latest stretch against everything before it
+  let trend = null;
+  if (spanDays >= 60) {
+    const cut = lastT - Math.min(90, Math.floor(spanDays / 3)) * DAY;
+    const recent = msgs.filter(m => m.t > cut).length / ((lastT - cut) / DAY);
+    const before = msgs.filter(m => m.t <= cut).length / Math.max(1, (cut - first) / DAY);
+    if (before > 0) trend = { change: recent / before - 1, days: Math.round((lastT - cut) / DAY), recent, before };
+  }
+
+  // Activity over time: days for short chats, weeks for medium, months for long
+  const unit = spanDays <= 62 ? 'day' : spanDays <= 730 ? 'week' : 'month';
+  const startOf = t => {
+    const d = new Date(t);
+    if (unit === 'month') return new Date(d.getFullYear(), d.getMonth(), 1).getTime();
+    d.setHours(0, 0, 0, 0);
+    if (unit === 'week') d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+    return d.getTime();
+  };
+  const next = t => { const d = new Date(t); if (unit === 'month') d.setMonth(d.getMonth() + 1); else d.setDate(d.getDate() + (unit === 'week' ? 7 : 1)); return d.getTime(); };
+  const topNames = list.slice(0, 2).map(p => p.name);
+  const buckets = new Map();
+  for (let t = startOf(first); t <= lastT; t = next(t)) buckets.set(t, { t, n: 0, per: topNames.map(() => 0) });
+  for (const m of msgs) {
+    const b = buckets.get(startOf(m.t));
+    if (!b) continue;
+    b.n++;
+    const i = topNames.indexOf(m.a);
+    if (i >= 0) b.per[i]++;
+  }
+  const series = { unit, names: topNames, points: [...buckets.values()] };
+
+  const firstText = msgs.find(m => m.k === 'text' && m.x);
+
   const stats = {
     title: chat.title, source: chat.source, total, people: list, convs,
     first, last: lastT, spanDays, activeDays: days.size, perDay: total / spanDays,
     words: sum('words'), media: sum('media'), deleted: sum('deleted'), links: sum('links'), emoji: sum('emoji'),
     heat, months: monthArr, streak, busiest: busiest && { date: toDate(busiest[0]), n: busiest[1] },
     longestGap, topWords: top(words, 24), topEmoji: top(emojis, 12),
+    calls, mediaSubs, weekdays, hoursAll, busiestHour, weekend, trend, series, replyBuckets,
+    replyMedian: median(allReplies), longestConv, avgConv: convSizes.length ? total / convSizes.length : 0,
+    firstMessage: firstText && { t: firstText.t, a: firstText.a, x: firstText.x.slice(0, 140) },
   };
   stats.verdicts = verdicts(stats);
   stats.lede = lede(stats);
@@ -255,6 +335,38 @@ function verdicts(s) {
   if (L.length >= 4) {
     const lk = L[L.length - 1];
     out.push({ id: 'lurk', title: 'The quiet one', who: lk.name, line: `${lk.name} sent just ${n(lk.n)} messages. Reading everything, saying little.` });
+  }
+
+  // Calls
+  if (s.calls.total >= 2) {
+    const caller = leader(L, 'calls', 1);
+    const mins = Math.round(s.calls.seconds / 60);
+    out.push({ id: 'calls', title: 'Calls the most', who: caller?.name,
+      line: `${caller ? caller.name + ' started ' + n(caller.calls) + ' of ' + n(s.calls.total) + ' calls' : n(s.calls.total) + ' calls'}${mins ? `, ${mins >= 120 ? (mins / 60).toFixed(1).replace(/\.0$/, '') + ' hours' : mins + ' minutes'} on the phone in all` : ''}.` });
+  }
+
+  // Media habits
+  const subLead = (sub, min) => {
+    const p = [...L].sort((a, b) => (b.subs[sub] || 0) - (a.subs[sub] || 0))[0];
+    return p && (p.subs[sub] || 0) >= min ? p : null;
+  };
+  const vn = subLead('voice', 3);
+  if (vn) out.push({ id: 'voice', title: 'Voice note person', who: vn.name, line: `${vn.name} sent ${n(vn.subs.voice)} voice notes.` });
+  const ph = subLead('photo', 5);
+  if (ph) out.push({ id: 'photo', title: 'Sends the photos', who: ph.name, line: `${ph.name} shared ${n(ph.subs.photo)} photos.` });
+  const vo = subLead('viewonce', 2);
+  if (vo) out.push({ id: 'viewonce', title: 'Likes view once', who: vo.name, line: `${vo.name} sent ${n(vo.subs.viewonce)} view-once photos or videos.` });
+
+  // Slowest single reply
+  const gh = L.filter(p => p.n >= 10).sort((a, b) => b.maxReply - a.maxReply)[0];
+  if (gh && gh.maxReply >= 60 * 60e3) out.push({ id: 'ghost', title: 'Slowest reply', who: gh.name,
+    line: `${gh.name} once took ${dur(gh.maxReply)} to answer in the middle of a conversation.` });
+
+  // Trend
+  if (s.trend && Math.abs(s.trend.change) >= 0.15) {
+    const up = s.trend.change > 0;
+    out.push({ id: 'trend', title: up ? 'Talking more lately' : 'Talking less lately',
+      line: `${Math.round(Math.abs(s.trend.change) * 100)}% ${up ? 'more' : 'fewer'} messages a day in the last ${s.trend.days} days than before.` });
   }
 
   // Silence and streak
