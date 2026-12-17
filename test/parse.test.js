@@ -218,6 +218,7 @@ test('Calls are kept out of message counts and reported on their own', () => {
   assert.equal(s.calls.total, 2);
   assert.equal(s.calls.missed, 1);
   assert.equal(s.calls.seconds, 720);
+  assert.deepEqual([s.calls.voice, s.calls.video, s.calls.voiceSeconds, s.calls.videoSeconds], [2, 0, 720, 0]);
 });
 
 test('Activity series covers every message and picks a sensible unit', () => {

@@ -177,7 +177,10 @@ export function analyse(chat, { from = -Infinity, to = Infinity } = {}) {
     total: callList.length,
     missed: callList.filter(c => c.missed).length,
     video: callList.filter(c => c.video).length,
+    voice: callList.filter(c => !c.video).length,
     seconds: callList.reduce((t, c) => t + (c.dur || 0), 0),
+    videoSeconds: callList.filter(c => c.video).reduce((t, c) => t + (c.dur || 0), 0),
+    voiceSeconds: callList.filter(c => !c.video).reduce((t, c) => t + (c.dur || 0), 0),
     longest: callList.reduce((a, c) => (!a || (c.dur || 0) > a.dur ? c : a), null),
   };
 
