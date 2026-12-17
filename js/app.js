@@ -196,7 +196,8 @@ function render() {
   /* ---- Headline ---- */
   main.append(block(null, { order: 0 },
     h('p', { class: 'lede report-lede', text: s.lede }),
-    h('p', { class: 'meta', text: `${s.source} · ${fmtDate(s.first)} to ${fmtDate(s.last)} · ${n(s.spanDays)} ${s.spanDays === 1 ? 'day' : 'days'}` }),
+    h('p', { class: 'meta' }, `${s.source} · ${fmtDate(s.first)} to ${fmtDate(s.last)} · ${n(s.spanDays)} ${s.spanDays === 1 ? 'day' : 'days'} · `,
+      h('a', { href: '#method', class: 'how-link', text: 'How this is worked out' })),
     h('div', { class: 'stats' }, topStats(s).map(([v, l, hi]) => h('div', { class: hi ? 'stat hi' : 'stat' }, h('b', { text: v }), h('span', { text: l }))))));
 
   /* ---- Activity: the big chart, up front ---- */
@@ -257,19 +258,11 @@ function render() {
   side.append(block('Day and hour', { wide: true, order: 40, hint: 'Each square is an hour of the week. The outlined one is the busiest.' },
     h('div', { class: 'card chart' }, heatmap(s.heat, narrow.matches))));
   side.append(block('Around the clock', { order: 41 }, h('div', { class: 'card chart center' }, clock(s.hoursAll))));
-  main.append(block('Reply speed', { order: 50, hint: 'How long replies take within a conversation.' }, replySpeed(s)));
+  side.append(block('Reply speed', { wide: true, order: 50, hint: 'How long replies take within a conversation.' }, replySpeed(s)));
   side.append(block('Day of the week', { order: 42 }, h('div', { class: 'card chart' }, weekdays(s.weekdays))));
 
-  /* ---- Verdicts: the same plain tiles, eight at first ---- */
-  const LIMIT = 8;
-  const vgrid = tileGrid(s.verdicts.map(v => [v.title, v.stat || '—', v.line]));
-  const vtiles = [...vgrid.children];
-  vtiles.forEach((t, i) => { if (i >= LIMIT) t.hidden = true; });
-  const more = s.verdicts.length > LIMIT && h('button', { class: 'more-btn', type: 'button', text: `Show all ${s.verdicts.length} verdicts` });
-  const settle = () => { const shown = vtiles.filter(t => !t.hidden); vtiles.forEach(t => t.classList.remove('span')); if (shown.length % 2) shown.at(-1).classList.add('span'); };
-  settle();
-  if (more) more.addEventListener('click', () => { vtiles.forEach(t => (t.hidden = false)); settle(); more.remove(); });
-  main.append(block('The verdicts', { order: 70 }, vgrid, more));
+  /* ---- Verdicts: all of them, as plain tiles ---- */
+  main.append(block('The verdicts', { order: 70 }, tileGrid(s.verdicts.map(v => [v.title, v.stat || '—', v.note]))));
 
   /* ---- Receipt: plain tiles, total last ---- */
   const subs = Object.entries(s.mediaSubs).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
@@ -325,7 +318,9 @@ function render() {
   tools.style.order = 100;
   main.append(tools);
 
-  root.append(h('div', { class: 'rep' }, main, side), h('p', { class: 'foot', text: 'Read on this device. Nothing was uploaded.' }));
+  root.append(h('div', { class: 'rep' }, main, side), method(), h('p', { class: 'foot', text: 'Read on this device. Nothing was uploaded.' }));
+  // The page uses the hash for routing, so scroll instead of changing it.
+  root.querySelector('.how-link').addEventListener('click', e => { e.preventDefault(); $('#method').scrollIntoView({ behavior: 'smooth' }); });
 }
 
 // Reply speed as rows of bars, one bar per person (top two) per speed band.
@@ -347,6 +342,31 @@ function replySpeed(s) {
 }
 
 // Plain tiles: label, big value, small note. An odd one out spans the row so nothing is ragged.
+// How every number is worked out, in plain words, at the end of the report.
+const METHOD = [
+  ['Messages', 'Every text, photo, voice note, sticker and deleted message counts as one. Calls, group notices and "Waiting for this message" lines do not. View-once notices count as a photo or video, never as text.'],
+  ['Conversations', 'A new conversation starts after 6 hours with no messages.'],
+  ['Texted first and last word', 'Who sent the first and the last message of each conversation.'],
+  ['Reply time', 'The time between a message and the next one from someone else, inside a conversation. The usual reply time is the median, so one slow reply does not skew it.'],
+  ['Double texts', 'Sending again after 20 minutes or more with no reply in between.'],
+  ['Effort split', 'A mix of four shares: messages (30%), texting first (30%), replying faster (20%) and words written (20%).'],
+  ['Late night', 'Messages sent between midnight and 5 am.'],
+  ['Times and days', 'Taken as written in the export, which uses the time zone of the phone that exported it.'],
+  ['Words', 'Text split into words with links removed. Most used words skip short words and common English and Hinglish ones like "the" and "hai".'],
+  ['Signature words', 'Words someone uses at least three times that mostly come from them rather than anyone else.'],
+  ['Laughs, love, sorry, thanks', 'Counted from words and emojis such as haha, lol, 😂, love, ❤️, sorry, my bad, thanks and thx.'],
+  ['Lately', 'Messages a day in the most recent stretch (up to 90 days) against the time before it. Shown for chats longer than 60 days.'],
+  ['Activity', 'Messages per day for chats up to two months, per week up to two years, and per month after that.'],
+  ['Streak', 'The most days in a row with at least one message.'],
+  ['Calls', 'Read from the call lines in the export. Missed calls have no duration. Not every app writes call lines.'],
+  ['Verdicts', 'Each one needs a minimum amount of data, so short chats show fewer.'],
+];
+function method() {
+  return h('section', { class: 'method', id: 'method' },
+    h('h2', { class: 'group-h', text: 'How this is worked out' }),
+    h('dl', { class: 'method-list' }, METHOD.map(([t, d]) => h('div', {}, h('dt', { text: t }), h('dd', { text: d })))));
+}
+
 function tileGrid(items, cols = 'two') {
   const grid = h('div', { class: `tiles ${cols}` }, items.map(([l, v, sub]) => h('div', { class: 'tile' }, h('span', { text: l }), h('b', { text: v }), sub && h('small', { text: sub }))));
   const per = cols === 'three' ? 3 : 2;

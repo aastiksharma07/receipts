@@ -429,3 +429,12 @@ body:not([data-view="report"]) .report-only { display: none !important; }
 .more-btn:hover { background: var(--tint); }
 .th-name { display: block; text-align: right; font-weight: 600; color: var(--ink); }
 .everyone .person { padding-left: 16px; }
+
+/* ---------- How it's worked out ---------- */
+.how-link { color: var(--accent); text-decoration: none; white-space: nowrap; }
+.how-link:hover { text-decoration: underline; }
+.method { margin-top: 40px; padding-top: 8px; border-top: 1px solid var(--line); scroll-margin-top: 80px; }
+.method-list { display: grid; gap: 14px 32px; margin: 8px 0 0; }
+.method-list dt { font-weight: 600; font-size: 15px; }
+.method-list dd { margin: 2px 0 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
+@media (min-width: 960px) { .method-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
