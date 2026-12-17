@@ -195,12 +195,15 @@ export async function parseFiles(files) {
   for (const f of texts) {
     const s = f.text.trimStart();
     if (/^%PDF|^\uFFFD\uFFFD|\u0000/.test(s.slice(0, 64))) throw new Error(`${f.name} isn't a text chat export. Pick the .txt, .zip or .json file.`);
+    // iPhone WhatsApp lines start with "[", so a leading bracket alone doesn't mean JSON.
     if (s.startsWith('{') || s.startsWith('[')) {
-      try { jsons.push(JSON.parse(s)); continue; } catch { throw new Error(`${f.name} is not valid JSON.`); }
+      try { jsons.push(JSON.parse(s)); continue; } catch { /* not JSON: try it as a WhatsApp text export */ }
     }
-    const title = f.name.replace(/^.*\//, '').replace(/\.txt$/i, '').replace(/^WhatsApp Chat (with |- )/i, '').replace(/^_chat$/, 'WhatsApp chat');
+    const title = f.name.replace(/^.*\//, '').replace(/\.txt$/i, '').replace(/\s*\(\d+\)$|\s+\d+$/, '')
+      .replace(/^WhatsApp Chat (with |- )/i, '').replace(/^_chat$/, 'WhatsApp chat');
     const r = parseWhatsApp(f.text, title);
     if (r) return r;
+    if (/\.json$/i.test(f.name)) throw new Error(`${f.name} is not valid JSON.`);
   }
   if (jsons.length) {
     const tg = jsons.find(j => j.messages?.[0] && 'date' in j.messages[0] || j.chats);
