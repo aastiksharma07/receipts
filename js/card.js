@@ -1,6 +1,7 @@
 // Draws a shareable image of the report. Always light theme, like a paper receipt.
 
-const C = { bg: '#f5f6f8', surface: '#ffffff', ink: '#14171c', muted: '#5d6676', line: '#e1e4ea', accent: '#0f766e', tint: '#e8f3f1' };
+const C = { bg: '#f5f6f8', surface: '#ffffff', ink: '#14171c', muted: '#5d6676', line: '#e1e4ea', accent: '#7c3aed', tint: '#f3eefe' };
+const PEOPLE = ['#7c3aed', '#ea580c', '#db2777', '#0891b2', '#16a34a', '#ca8a04'];
 const FONT = "system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif";
 
 export async function drawCard(s, { name = x => x, effort, range }) {
@@ -16,6 +17,7 @@ export async function drawCard(s, { name = x => x, effort, range }) {
   // Header
   g.fillStyle = C.accent; rr(P, P, 56, 56, 14); g.fill();
   g.fillStyle = '#fff'; rr(P + 16, P + 12, 24, 30, 4); g.fill();
+  PEOPLE.slice(0, 3).forEach((c, i) => { g.fillStyle = c; g.beginPath(); g.arc(P + 22 + i * 6, P + 22, 2.4, 0, 7); g.fill(); });
   g.fillStyle = C.ink; font(600, 34); g.textBaseline = 'middle'; g.fillText('Receipts', P + 76, P + 29);
   g.fillStyle = C.muted; font(400, 28); g.textAlign = 'right'; g.fillText(range, W - P, P + 29); g.textAlign = 'left';
 
@@ -30,13 +32,14 @@ export async function drawCard(s, { name = x => x, effort, range }) {
     y += 40;
     g.fillStyle = C.surface; rr(P, y, W - 2 * P, 176, 28); g.fill(); g.strokeStyle = C.line; g.lineWidth = 2; g.stroke();
     font(400, 30); g.fillStyle = C.muted; g.fillText('Effort split', P + 32, y + 56);
-    font(700, 34); g.fillStyle = C.ink;
+    font(700, 34);
     const left = `${name(a.name)} ${effort[0]}%`, right = `${effort[1]}% ${name(b.name)}`;
-    g.fillText(trim(g, left, 420), P + 32, y + 108);
-    g.textAlign = 'right'; g.fillText(trim(g, right, 420), W - P - 32, y + 108); g.textAlign = 'left';
+    g.fillStyle = PEOPLE[0]; g.fillText(trim(g, left, 420), P + 32, y + 108);
+    g.fillStyle = PEOPLE[1]; g.textAlign = 'right'; g.fillText(trim(g, right, 420), W - P - 32, y + 108); g.textAlign = 'left';
     const bw = W - 2 * P - 64;
     g.fillStyle = C.line; rr(P + 32, y + 134, bw, 14, 7); g.fill();
-    g.fillStyle = C.accent; rr(P + 32, y + 134, bw * effort[0] / 100, 14, 7); g.fill();
+    g.fillStyle = PEOPLE[1]; rr(P + 32, y + 134, bw, 14, 7); g.fill();
+    g.fillStyle = PEOPLE[0]; rr(P + 32, y + 134, bw * effort[0] / 100 - 2, 14, 7); g.fill();
     y += 176;
   }
 
@@ -48,7 +51,8 @@ export async function drawCard(s, { name = x => x, effort, range }) {
   let ry = y;
   for (const v of rows) {
     font(400, 32); g.fillStyle = C.muted; g.fillText(v.title, P + 32, ry + 51);
-    font(600, 32); g.fillStyle = C.ink; g.textAlign = 'right';
+    const rank = s.people.findIndex(p => p.name === v.who);
+    font(600, 32); g.fillStyle = PEOPLE[rank] || C.ink; g.textAlign = 'right';
     g.fillText(trim(g, name(v.who), 380), W - P - 32, ry + 51); g.textAlign = 'left';
     ry += rowH;
     g.fillStyle = C.line; g.fillRect(P, ry, W - 2 * P, 2);
