@@ -89,6 +89,12 @@ test('Reads a WhatsApp zip using the browser-native inflater', async () => {
   assert.equal(c.messages.length, 2);
 });
 
+test('Reads a zip whose name has no extension', async () => {
+  const buf = zip([{ name: 'WhatsApp Chat with Asha.txt', data: Buffer.from('31/12/2023, 21:41 - Asha: hello') }]);
+  const c = await parseFiles([{ name: 'WhatsApp Chat with Asha', buffer: buf }]);
+  assert.equal(c.messages[0].a, 'Asha');
+});
+
 test('Rejects files that are not chats', async () => {
   await assert.rejects(parseFiles([{ name: 'notes.txt', text: 'just some notes\nnothing here' }]), /doesn't look like a chat/);
 });
