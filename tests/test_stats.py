@@ -93,3 +93,15 @@ def test_words_keep_vowel_signs_and_emoji_keep_skin_tones():
 def test_indian_number_grouping_and_durations():
     assert (n(999), n(1234), n(1234567)) == ("999", "1,234", "12,34,567")
     assert (dur(30_000), dur(7.5 * 60_000), dur(5.5 * 3_600_000), dur(86_400_000)) == ("30 sec", "8 min", "5.5 hr", "1 day")
+
+
+def test_command_line(capsys, tmp_path):
+    from receipts.cli import main
+    assert main(["--sample"]) == 0
+    out = capsys.readouterr().out
+    assert "Who texts first" in out and "Meera" in out
+    f = tmp_path / "chat.txt"
+    f.write_text("01/01/2024, 10:00 - A: hi\n01/01/2024, 10:05 - B: hey", encoding="utf-8")
+    assert main([str(f), "--json", "--anon"]) == 0
+    assert '"Person A"' in capsys.readouterr().out
+    assert main([str(tmp_path / "missing.txt")]) == 1
