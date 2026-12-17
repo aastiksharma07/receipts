@@ -31,9 +31,9 @@ Turn on airplane mode and it still works.
 | **Verdicts** | Plain-language findings: who texts first, who replies faster, who gets the last word, the double texter, the essay writer, the night owl, who laughs, loves and apologises the most, the quiet one in a group, the longest silence and who broke it, the longest daily streak. |
 | **The receipt** | Messages, words, media, links, emojis, deleted messages, conversations, days talked, busiest day. |
 | **Side by side** | Every metric per person, including median reply time. |
-| **When you talk** | A weekday × hour heatmap, plus hour-of-day and month-by-month charts stacked by person. |
+| **When you talk** | A weekday × hour heatmap, plus hour-of-day and month-by-month charts split by person. |
 | **Words and emojis** | Most used words (with English and Hinglish stop-words removed), top emojis, and each person's *signature words*. |
-| **Share image** | A 1080×1350 receipt card drawn on a canvas, ready for stories, with each name in its person colour. Shares natively on phones. |
+| **Share image** | A 1080×1350 receipt card drawn on a canvas, ready for stories. Shares natively on phones. |
 | **Hide names** | Swaps everyone for Person A, B… before you screenshot. |
 | **Period filter** | All time, last 12 months or last 30 days. |
 
@@ -74,7 +74,7 @@ Some details worth a look:
 - **Zip without a library.** The zip central directory is read by hand and entries are inflated with `DecompressionStream('deflate-raw')`.
 
 The interface follows a small design language: hairline borders, no shadows and big tap targets (see [docs/DESIGN.md](docs/DESIGN.md)).
-Like [Unfollows](https://github.com/aastiksharma07/unfollows), it adapts that language to the project: a violet brand accent, a colour for each person in the chat, ringed letter avatars, a stats strip and a dashed drop zone.
+Like [Unfollows](https://github.com/aastiksharma07/unfollows), it adapts that language to the project while keeping it quiet: one violet accent (people are told apart by shades of it, never a second hue), ringed letter avatars, a stats strip and a dashed drop zone.
 
 It has three layouts:
 
