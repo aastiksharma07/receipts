@@ -211,7 +211,7 @@ export function analyse(chat, { from = -Infinity, to = Infinity } = {}) {
     return d.getTime();
   };
   const next = t => { const d = new Date(t); if (unit === 'month') d.setMonth(d.getMonth() + 1); else d.setDate(d.getDate() + (unit === 'week' ? 7 : 1)); return d.getTime(); };
-  const topNames = list.slice(0, 2).map(p => p.name);
+  const topNames = list.length === 2 ? list.map(p => p.name) : [];
   const buckets = new Map();
   for (let t = startOf(first); t <= lastT; t = next(t)) buckets.set(t, { t, n: 0, per: topNames.map(() => 0) });
   for (const m of msgs) {
