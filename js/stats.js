@@ -399,6 +399,33 @@ function verdicts(s) {
       ['carry', 'starts', 'last'].includes(v.id) ? share(GET[v.id]) :
       p && GET[v.id] ? n(GET[v.id](p)) : '';
     if (duo && GET[v.id]) v.split = L.map(q => GET[v.id](q));
+    // A short note that names who it is and adds context, without repeating the big number.
+    const other = L.find(q => q !== p) || L[1];
+    const slowest = [...L].filter(q => q.replyMedian != null && q.n >= 10).sort((x, y) => y.replyMedian - x.replyMedian)[0];
+    const NOTE = {
+      carry: () => duo ? `${p.name}, to ${other.name}'s ${pct(other.share)}` : `${p.name}. ${L[1].name} is next at ${pct(L[1].share)}`,
+      starts: () => `${p.name}, ${n(p.starts)} of ${n(s.convs)} conversations`,
+      reply: () => `${p.name}. ${slowest.name} takes ${dur(slowest.replyMedian)}`,
+      last: () => `${p.name}, in ${n(p.lastWord)} conversations`,
+      double: () => `${p.name} texted again with no reply`,
+      essay: () => `${p.name}, ${p.avgWords.toFixed(1)} words a message`,
+      night: () => `of ${p.name}'s messages, midnight to 5 am`,
+      laugh: () => `${p.name}. Haha, lol and 😂 all count`,
+      love: () => `${p.name}, loves and hearts`,
+      sorry: () => `${p.name}, sorrys and my bads`,
+      thanks: () => `${p.name}, thanks and thank yous`,
+      q: () => `${p.name}, questions asked`,
+      lurk: () => `${p.name}, messages in all`,
+      calls: () => `${p.name}, of ${n(s.calls.total)} calls`,
+      voice: () => `${p.name}, voice notes sent`,
+      photo: () => `${p.name}, photos shared`,
+      viewonce: () => `${p.name}, view-once photos and videos`,
+      ghost: () => `${p.name}, in the middle of a conversation`,
+      trend: () => `messages a day, last ${s.trend.days} days against before`,
+      silence: () => `from ${fmtDate(s.longestGap.from)}. ${s.longestGap.by} broke it`,
+      streak: () => `${fmtDate(s.streak.from, false)} to ${fmtDate(s.streak.to)}`,
+    };
+    v.note = NOTE[v.id] && (p || !v.who) ? NOTE[v.id]() : v.line;
   }
   return out;
 }
