@@ -7,11 +7,16 @@ A private chat analyser that runs entirely on your device.<br>
 <a href="https://aastikz.me/receipts/"><b>Open the app →</b></a></p>
 
 <p align="center">
-  <img src="docs/desktop-report.jpg" width="640" alt="Report on desktop: summary column beside the receipt and side-by-side table">
-  <img src="docs/mobile-report.jpg" width="190" alt="Report on a phone: stats strip, who sends what, effort split">
+  <img src="docs/desktop-report.jpg" width="640" alt="Report on desktop: the headline, top numbers and activity chart beside the verdicts">
+  <img src="docs/mobile-report.jpg" width="190" alt="Report on a phone: headline, top numbers and activity chart">
 </p>
 <p align="center">
-  <img src="docs/desktop-home.jpg" width="640" alt="Home on desktop: headline beside a drop zone">
+  <img src="docs/desktop-verdicts.jpg" width="640" alt="Verdicts: each one names who, the number and what it means, and the runner-up">
+  <img src="docs/mobile-verdicts.jpg" width="190" alt="Verdicts on a phone">
+</p>
+<p align="center">
+  <img src="docs/desktop-home.jpg" width="512" alt="Home on desktop: headline beside a drop zone">
+  <img src="docs/share-card.jpg" width="320" alt="The share image: headline, three numbers, who sends what and five verdicts">
 </p>
 
 ---
