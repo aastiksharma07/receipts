@@ -87,6 +87,7 @@ test('Reads a WhatsApp zip using the browser-native inflater', async () => {
   const buf = zip([{ name: '_chat.txt', data: Buffer.from(text) }, { name: 'IMG-1.jpg', data: Buffer.alloc(10) }]);
   const c = await parseFiles([{ name: 'WhatsApp Chat - Asha.zip', buffer: buf }]);
   assert.equal(c.messages.length, 2);
+  assert.equal(c.title, 'Asha');
 });
 
 test('Reads a zip whose name has no extension', async () => {

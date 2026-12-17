@@ -181,7 +181,9 @@ export async function parseFiles(files) {
       const z = await unzip(f.buffer);
       const txt = z.entries.find(e => /(^|\/)(_chat|.*chat.*)\.txt$/i.test(e.name)) || z.entries.find(e => /\.txt$/i.test(e.name));
       const json = z.entries.filter(e => /message_\d+\.json$|result\.json$/i.test(e.name));
-      if (txt) texts.push({ name: txt.name, text: new TextDecoder().decode(await z.read(txt)) });
+      // iPhone zips call the chat _chat.txt; the zip's own name carries the contact.
+      const name = /(^|\/)_chat\.txt$/i.test(txt?.name || '') ? f.name.replace(/\.zip$/i, '') + '.txt' : txt?.name;
+      if (txt) texts.push({ name, text: new TextDecoder().decode(await z.read(txt)) });
       for (const e of json) texts.push({ name: e.name, text: new TextDecoder().decode(await z.read(e)) });
       if (!txt && !json.length) throw new Error('No chat file found inside that zip.');
     } else {
@@ -196,7 +198,7 @@ export async function parseFiles(files) {
     if (s.startsWith('{') || s.startsWith('[')) {
       try { jsons.push(JSON.parse(s)); continue; } catch { throw new Error(`${f.name} is not valid JSON.`); }
     }
-    const title = f.name.replace(/^.*\//, '').replace(/\.txt$/i, '').replace(/^WhatsApp Chat (with|-) /i, '').replace(/^_chat$/, 'WhatsApp chat');
+    const title = f.name.replace(/^.*\//, '').replace(/\.txt$/i, '').replace(/^WhatsApp Chat (with |- )/i, '').replace(/^_chat$/, 'WhatsApp chat');
     const r = parseWhatsApp(f.text, title);
     if (r) return r;
   }
