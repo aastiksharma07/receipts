@@ -308,7 +308,7 @@ body:not([data-view="report"]) .report-only { display: none !important; }
 
   /* Report: summary column + detail grid */
   .rep { display: grid; grid-template-columns: 380px minmax(0, 1fr); gap: 48px; align-items: start; }
-  .rep-side { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; align-items: start; }
+  .rep-side { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; align-items: stretch; align-content: start; }
   .rep-side > .blk.wide { grid-column: 1 / -1; }
   .rep-side > .blk:first-child { margin-top: 16px; }
   .report-lede { font-size: 32px; }
@@ -419,3 +419,72 @@ body:not([data-view="report"]) .report-only { display: none !important; }
   .speed { padding: 12px; }
   .speed-row { grid-template-columns: 6.2em minmax(0, 1fr); gap: 10px; font-size: 12px; }
 }
+
+/* ---------- Pairs line up: cards in a row share one height ---------- */
+.rep-side > .blk { display: flex; flex-direction: column; }
+.rep-side > .blk > .card, .rep-side > .blk > .tiles { flex: 1; }
+.chart:not(.big) { display: flex; flex-direction: column; justify-content: center; }
+.card.pad { padding: 14px; align-content: flex-start; }
+
+/* ---------- Verdicts ---------- */
+.verdicts.card { padding: 0 16px; border-top: 1px solid var(--line); list-style: none; margin: 0; }
+.verdicts .verdict { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.verdicts .verdict:last-child, .verdicts .verdict:has(+ [hidden]) { border-bottom: 0; }
+.vtop { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.vtop strong { font-size: 16px; font-weight: 600; }
+.vstat { font-size: 18px; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.vbody p { margin-top: 2px; color: var(--muted); font-size: 14px; }
+.vsplit { display: flex; gap: 3px; height: 6px; margin-top: 10px; }
+.vsplit i { display: block; min-width: 3px; border-radius: 999px; background: var(--c); }
+.vicon span { color: var(--accent); font-weight: 700; }
+.more-btn { width: 100%; margin-top: 10px; height: 44px; border: 1px solid var(--line); border-radius: 12px;
+            background: var(--surface); color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; }
+.more-btn:hover { background: var(--tint); }
+
+/* ---------- Receipt: a till slip ---------- */
+.card.receipt { padding: 20px 20px 26px; border-radius: 14px 14px 0 0; border-bottom: 0;
+  --edge: 8px;
+  -webkit-mask: linear-gradient(#000 0 0) top / 100% calc(100% - var(--edge)) no-repeat,
+                conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / calc(2 * var(--edge)) var(--edge) repeat-x;
+          mask: linear-gradient(#000 0 0) top / 100% calc(100% - var(--edge)) no-repeat,
+                conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / calc(2 * var(--edge)) var(--edge) repeat-x; }
+.rhead { display: grid; justify-items: center; gap: 2px; text-align: center; padding-bottom: 14px; border-bottom: 1.5px dashed var(--line); }
+.rbrand { font-size: 12px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; color: var(--accent); margin-bottom: 4px; }
+.rhead strong { font-size: 18px; font-weight: 700; overflow-wrap: anywhere; }
+.rhead small { color: var(--muted); font-size: 13px; }
+.rsec { padding: 12px 0; border-bottom: 1.5px dashed var(--line); }
+.rsec h3 { margin: 0 0 6px; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.rsec ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
+.rline { display: flex; align-items: baseline; gap: 6px; font-size: 14px; font-variant-numeric: tabular-nums; }
+.rl { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rl small { margin-left: 6px; color: var(--muted); font-size: 12px; }
+.dots { flex: 1; min-width: 12px; border-bottom: 1.5px dotted var(--line); transform: translateY(-4px); }
+.rv { font-weight: 600; white-space: nowrap; }
+.rtotal { display: flex; justify-content: space-between; align-items: baseline; padding: 14px 0 12px; border-bottom: 3px double var(--line); font-weight: 700; }
+.rtotal span { font-size: 15px; }
+.rtotal b { font-size: 22px; font-variant-numeric: tabular-nums; }
+.rfoot { display: grid; justify-items: center; gap: 8px; padding-top: 16px; }
+.rfoot small { color: var(--muted); font-size: 12px; }
+.barcode { width: 70%; height: 34px; opacity: .75;
+  background: repeating-linear-gradient(90deg, var(--ink) 0 2px, transparent 2px 4px, var(--ink) 4px 5px, transparent 5px 8px, var(--ink) 8px 11px, transparent 11px 13px, var(--ink) 13px 14px, transparent 14px 17px); }
+
+/* ---------- Side by side: mirrored bars ---------- */
+.mirror { padding: 6px 16px 14px; }
+.mhead { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0 8px; border-bottom: 1px solid var(--line); font-weight: 600; font-size: 14px; }
+.mwho { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.mrow { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); column-gap: 12px; row-gap: 5px; padding: 10px 0 8px; border-bottom: 1px solid var(--line); align-items: baseline; }
+.mrow:last-child { border-bottom: 0; }
+.ml { color: var(--muted); font-size: 13px; text-align: center; }
+.mv { font-size: 15px; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--muted); }
+.mv.right { text-align: right; }
+.mv.win { color: var(--ink); font-weight: 700; }
+.mbar { height: 6px; display: flex; }
+.mbars { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.mbar.left { justify-content: flex-end; }
+.mbar i { display: block; height: 100%; border-radius: 999px; background: var(--c); min-width: 2px; }
+.history td.win { color: var(--ink); font-weight: 700; }
+.history td:not(.win) { color: var(--muted); }
+.facts .win dd { color: var(--accent); font-weight: 600; }
+.card.words { display: grid; gap: 12px; }
+.card.words .chips + .chips { padding-top: 12px; border-top: 1px solid var(--line); }
+.first { display: flex; flex-direction: column; justify-content: center; }
