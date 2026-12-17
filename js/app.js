@@ -75,8 +75,13 @@ $('#sampleBtn').addEventListener('click', () => load(() => parseFiles([{ name: '
 
 async function openFiles(list) {
   await load(async () => {
-    const files = await Promise.all(list.map(async f =>
-      /\.zip$/i.test(f.name) ? { name: f.name, buffer: await f.arrayBuffer() } : { name: f.name, text: await f.text() }));
+    // Go by the file's bytes, not its name: Android often drops the extension.
+    const files = await Promise.all(list.map(async f => {
+      const buffer = await f.arrayBuffer();
+      const head = new Uint8Array(buffer, 0, Math.min(4, buffer.byteLength));
+      const isZip = head[0] === 0x50 && head[1] === 0x4b && head[2] === 3 && head[3] === 4;
+      return isZip ? { name: f.name, buffer } : { name: f.name, text: new TextDecoder().decode(buffer) };
+    }));
     return parseFiles(files);
   });
 }

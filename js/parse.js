@@ -177,7 +177,7 @@ export async function unzip(buf) {
 export async function parseFiles(files) {
   const texts = [];
   for (const f of files) {
-    if (/\.zip$/i.test(f.name)) {
+    if (f.buffer) {
       const z = await unzip(f.buffer);
       const txt = z.entries.find(e => /(^|\/)(_chat|.*chat.*)\.txt$/i.test(e.name)) || z.entries.find(e => /\.txt$/i.test(e.name));
       const json = z.entries.filter(e => /message_\d+\.json$|result\.json$/i.test(e.name));
@@ -192,6 +192,7 @@ export async function parseFiles(files) {
   const jsons = [];
   for (const f of texts) {
     const s = f.text.trimStart();
+    if (/^%PDF|^\uFFFD\uFFFD|\u0000/.test(s.slice(0, 64))) throw new Error(`${f.name} isn't a text chat export. Pick the .txt, .zip or .json file.`);
     if (s.startsWith('{') || s.startsWith('[')) {
       try { jsons.push(JSON.parse(s)); continue; } catch { throw new Error(`${f.name} is not valid JSON.`); }
     }
