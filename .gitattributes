@@ -1,0 +1,3 @@
+# Third-party runtime, not part of the project's own code.
+vendor/** linguist-vendored
+*.wasm binary
