@@ -170,7 +170,7 @@ function block(title, { wide = false, order = 0, hint } = {}, ...kids) {
 }
 
 const fmtNum = x => (Number.isInteger(x) ? n(x) : x < 1 ? Math.round(x * 100) + '%' : x.toFixed(1));
-const MEDIA_NAMES = { photo: 'Photos', video: 'Videos', voice: 'Voice notes', sticker: 'Stickers', gif: 'GIFs', document: 'Documents', contact: 'Contacts', location: 'Locations', viewonce: 'View-once photos and videos', other: 'Other media' };
+const MEDIA_NAMES = { photo: 'Photos', video: 'Videos', voice: 'Voice notes', sticker: 'Stickers', gif: 'GIFs', document: 'Documents', contact: 'Contacts', location: 'Locations', viewonce: 'View once', other: 'Other media' };
 const DAY_NAMES = ['Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays', 'Sundays'];
 const minsText = sec => { const m = Math.round(sec / 60); return m >= 120 ? `${(m / 60).toFixed(1).replace(/\.0$/, '')} hr` : `${m} min`; };
 
@@ -262,31 +262,16 @@ async function render() {
   side.append(block('Day and hour', { wide: true, order: 40, hint: 'Each square is an hour of the week. The outlined one is the busiest.' },
     h('div', { class: 'card chart' }, heatmap(s.heat, narrow.matches))));
   side.append(block('Around the clock', { order: 41 }, h('div', { class: 'card chart center' }, clock(s.hoursAll))));
-  side.append(block('Reply speed', { wide: true, order: 50, hint: 'How long replies take within a conversation.' }, replySpeed(s)));
+  main.append(block('Reply speed', { order: 50, hint: 'How long replies take within a conversation.' }, replySpeed(s)));
   side.append(block('Day of the week', { order: 42 }, h('div', { class: 'card chart' }, weekdays(s.weekdays))));
 
-  /* ---- Verdicts: all of them, as plain tiles ---- */
-  main.append(block('The verdicts', { order: 70 }, tileGrid(s.verdicts.map(v => [v.title, v.stat || '—', v.note]))));
+  /* ---- Verdicts: question, who, context on the left; the number and what it means on the right ---- */
+  side.append(block('The verdicts', { wide: true, order: 35 }, verdictList(s.verdicts)));
 
-  /* ---- Receipt: plain tiles, total last ---- */
-  const subs = Object.entries(s.mediaSubs).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
-  const restN = rest.reduce((t, p) => t + p.n, 0);
-  const receipt = [
-    ...s.people.slice(0, 6).map(p => [p.name, n(p.n), `${Math.round(p.share * 100)}% of messages`]),
-    rest.length > 0 && [`${rest.length} others`, n(restN), `${Math.round(restN / s.total * 100)}% of messages`],
-    ['Words', n(s.words), `${(s.words / Math.max(1, s.total - s.media - s.deleted)).toFixed(1)} a message`],
-    ['Emojis', n(s.emoji)],
-    ...subs.map(([k, v]) => [MEDIA_NAMES[k] || k, n(v)]),
-    ['Links', n(s.links)],
-    ['Deleted', n(s.deleted)],
-    s.busiest && ['Busiest day', n(s.busiest.n), fmtDate(s.busiest.date)],
-    s.streak.len > 1 && ['Longest streak', `${n(s.streak.len)} days`, `to ${fmtDate(s.streak.to)}`],
-  ].filter(Boolean);
-  const rgrid = tileGrid(receipt);
-  rgrid.append(h('div', { class: 'tile total span' }, h('span', { text: 'Total messages' }), h('b', { text: n(s.total) })));
-  main.append(block('The receipt', { order: 80 }, rgrid));
+  /* ---- Receipt: everything counted, like a till receipt ---- */
+  main.append(block('The receipt', { order: 80 }, receipt(s, rest)));
 
-  side.append(block(s.people.length > 3 ? 'Everyone' : 'Side by side', { wide: true, order: 60 }, sideBySide(s)));
+  main.append(block(s.people.length > 3 ? 'Everyone' : 'Side by side', { order: 60 }, sideBySide(s)));
 
   /* ---- Words ---- */
   if (s.topWords.length || s.topEmoji.length) {
@@ -345,7 +330,33 @@ function replySpeed(s) {
       })))));
 }
 
-// Plain tiles: label, big value, small note. An odd one out spans the row so nothing is ragged.
+// One row per verdict. Reads left to right: the question, who, some context, then the number.
+function verdictList(verdicts) {
+  return h('ul', { class: 'card rows verdicts' }, verdicts.map(v => h('li', {},
+    h('div', { class: 'row-q' },
+      h('span', { text: v.title }),
+      h('strong', { class: v.who ? cls(v.who) : '' }, v.who && h('i', { class: 'dot' }), v.answer),
+      v.note && h('small', { text: v.note })),
+    h('div', { class: 'row-a' }, h('b', { text: v.stat || '—' }), v.unit && h('small', { text: v.unit })))));
+}
+
+// Counts only, one per line, with the total at the bottom.
+function receipt(s, rest) {
+  const line = (label, value, extra = '') => h('li', { class: extra }, h('span', { text: label }), h('b', { text: value }));
+  const subs = Object.entries(s.mediaSubs).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+  const restN = rest.reduce((t, p) => t + p.n, 0);
+  return h('ul', { class: 'card rows receipt' },
+    s.people.slice(0, 6).map(p => line(p.name, n(p.n))),
+    rest.length > 0 && line(`${rest.length} others`, n(restN)),
+    line('Words', n(s.words), 'cut'),
+    s.emoji > 0 && line('Emojis', n(s.emoji)),
+    subs.map(([k, v]) => line(MEDIA_NAMES[k] || k, n(v))),
+    s.links > 0 && line('Links', n(s.links)),
+    s.deleted > 0 && line('Deleted', n(s.deleted)),
+    s.calls.total > 0 && line('Calls', n(s.calls.total)),
+    line('Total messages', n(s.total), 'total'));
+}
+
 // How every number is worked out, in plain words, at the end of the report.
 const METHOD = [
   ['Messages', 'Every text, photo, voice note, sticker and deleted message counts as one. Calls, group notices and "Waiting for this message" lines do not. View-once notices count as a photo or video, never as text.'],
@@ -396,19 +407,16 @@ function sideBySide(s) {
   // [label, value, text, lower is better]
   const metrics = [
     ['Messages', p => p.n, p => n(p.n)],
-    ['Words', p => p.words, p => n(p.words)],
     ['Words a message', p => p.avgWords, p => p.avgWords.toFixed(1)],
-    ['Usual reply time', p => p.replyMedian ?? Infinity, p => dur(p.replyMedian), true],
-    ['Replies within 5 min', p => p.quick, p => Math.round(p.quick * 100) + '%'],
+    ['Usual reply', p => p.replyMedian ?? Infinity, p => dur(p.replyMedian), true],
     ['Texted first', p => p.starts, p => n(p.starts)],
     ['Last word', p => p.lastWord, p => n(p.lastWord)],
     ['Double texts', p => p.doubles, p => n(p.doubles)],
-    ['Late night', p => p.night, p => n(p.night)],
+    ['Late night', p => p.n ? p.night / p.n : 0, p => Math.round(p.n ? p.night / p.n * 100 : 0) + '%'],
     ['Questions', p => p.questions, p => n(p.questions)],
     ['Emojis', p => p.emoji, p => n(p.emoji)],
     ['Media', p => p.media, p => n(p.media)],
     ['Calls started', p => p.calls, p => n(p.calls)],
-    ['Longest message', p => p.longest, p => n(p.longest) + ' words'],
   ].filter(([l, get]) => l !== 'Calls started' || L.some(p => get(p) > 0));
   // The best value in a row, or null when everyone ties.
   const best = (get, low) => {
@@ -421,15 +429,15 @@ function sideBySide(s) {
     const table = h('table', { class: L.length === 3 ? 'fit three' : 'fit' },
       h('colgroup', {}, h('col', { class: 'col-label' }), L.map(() => h('col'))),
       h('thead', {}, h('tr', {}, h('th', { scope: 'col', text: '' }),
-        L.map(p => h('th', { scope: 'col', title: p.name }, h('span', { class: 'ellip th-name', text: p.name }))))),
+        L.map(p => h('th', { scope: 'col', title: p.name, class: cls(p.name) }, h('span', { class: 'th-who' }, h('i', { class: 'dot' }), h('span', { class: 'ellip', text: p.name })))))),
       h('tbody', {}, metrics.map(([label, get, text, low]) => {
         const top = best(get, low);
         return h('tr', {}, h('th', { scope: 'row', text: label }), L.map(p => h('td', { class: top !== null && get(p) === top ? 'win' : '', text: text(p) })));
       })));
-    return h('div', { class: 'history' }, table);
+    return h('div', { class: 'history' }, table, h('p', { class: 'table-key', text: 'Highlighted: who leads each row.' }));
   }
   // Groups: one row per person with their numbers wrapped underneath. Nothing scrolls sideways.
-  const pick = ['Messages', 'Usual reply time', 'Texted first', 'Late night', 'Words a message', 'Emojis'];
+  const pick = ['Messages', 'Usual reply', 'Texted first', 'Late night', 'Words a message', 'Emojis'];
   const cols = metrics.filter(([l]) => pick.includes(l));
   return h('ul', { class: 'people card everyone' }, L.map(p => h('li', { class: 'person' },
     h('div', { class: 'who' },
