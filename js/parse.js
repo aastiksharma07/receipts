@@ -35,10 +35,10 @@ export function classifyWhatsApp(low) {
   if (/^location: https?:\/\//.test(low) || /^live location shared/.test(low)) return { k: 'media', sub: 'location' };
   if (!WA_MEDIA.test(low)) return null;
   const sub =
+    /sticker|^stk-/.test(low) ? 'sticker' :
     /image|photo|\.(jpe?g|png|webp)\b|-photo-/.test(low) ? 'photo' :
     /video|\.mp4\b|-video-/.test(low) ? 'video' :
     /audio|voice|ptt|\.(opus|mp3|m4a)\b|-audio-/.test(low) ? 'voice' :
-    /sticker|\.webp/.test(low) ? 'sticker' :
     /gif/.test(low) ? 'gif' :
     /document|\.(pdf|docx?)\b/.test(low) ? 'document' :
     /contact|\.vcf\b/.test(low) ? 'contact' : 'other';
