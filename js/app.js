@@ -266,12 +266,12 @@ function render() {
 
   const allHours = new Array(24).fill(0);
   s.people.forEach(p => p.hours.forEach((v, i) => (allHours[i] += v)));
-  side.append(block('When you talk', true,
+  side.append(block('When you talk', false,
     h('div', { class: 'card chart' }, heatmap(s.heat)),
     h('p', { class: 'hint', text: 'Stronger colour means more messages at that hour.' })));
   side.append(block('By hour', false, h('div', { class: 'card chart' }, hours(allHours, series('hours')), legend())));
   if (s.months.length > 1) {
-    side.append(block('Month by month', false, h('div', { class: 'card chart' }, monthly(s.months, series('months')), legend())));
+    side.append(block('Month by month', true, h('div', { class: 'card chart' }, monthly(s.months, series('months')), legend())));
   }
 
   if (s.topWords.length) {
