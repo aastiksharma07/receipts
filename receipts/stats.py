@@ -477,30 +477,55 @@ def _annotate(s: dict, out: list[dict]) -> None:
             v["split"] = [get[vid](q) for q in L]
 
         slowest = max((q for q in L if q["replyMedian"] is not None and q["n"] >= 10), key=lambda q: q["replyMedian"], default=None)
+        gap = s["longestGap"]
+        # (what the number means, one short line of context). The name is shown on its own,
+        # so neither part repeats it, and neither repeats the number.
+        def vs(fn, fmt=n, suffix=""):
+            """Against the runner-up: "vs Kabir's 120"."""
+            rest = [q for q in L if q is not p]
+            if not p or not rest:
+                return ""
+            q = max(rest, key=fn)
+            return f"vs {q['name']}'s {fmt(fn(q))}{suffix}"
+
+        rate = lambda q: q["night"] / q["n"] if q["n"] else 0
         notes = {
-            "carry": lambda: f"{p['name']}, to {other['name']}'s {pct(other['share'])}" if duo else f"{p['name']}. {L[1]['name']} is next at {pct(L[1]['share'])}",
-            "starts": lambda: f"{p['name']}, {n(p['starts'])} of {n(s['convs'])} conversations",
-            "reply": lambda: f"{p['name']}. {slowest['name']} takes {dur(slowest['replyMedian'])}",
-            "last": lambda: f"{p['name']}, in {n(p['lastWord'])} conversations",
-            "double": lambda: f"{p['name']} texted again with no reply",
-            "essay": lambda: f"{p['name']}, {fixed(p['avgWords'])} words a message",
-            "night": lambda: f"of {p['name']}'s messages, midnight to 5 am",
-            "laugh": lambda: f"{p['name']}. Haha, lol and 😂 all count",
-            "love": lambda: f"{p['name']}, loves and hearts",
-            "sorry": lambda: f"{p['name']}, sorrys and my bads",
-            "thanks": lambda: f"{p['name']}, thanks and thank yous",
-            "q": lambda: f"{p['name']}, questions asked",
-            "lurk": lambda: f"{p['name']}, messages in all",
-            "calls": lambda: f"{p['name']}, of {n(s['calls']['total'])} calls",
-            "voice": lambda: f"{p['name']}, voice notes sent",
-            "photo": lambda: f"{p['name']}, photos shared",
-            "viewonce": lambda: f"{p['name']}, view-once photos and videos",
-            "ghost": lambda: f"{p['name']}, in the middle of a conversation",
-            "trend": lambda: f"messages a day, last {s['trend']['days']} days against before",
-            "silence": lambda: f"from {fmt_date(s['longestGap']['from'])}. {s['longestGap']['by']} broke it",
-            "streak": lambda: f"{fmt_date(s['streak']['from'], False)} to {fmt_date(s['streak']['to'])}",
+            "carry": lambda: ("of messages", vs(lambda q: q["share"], pct)),
+            "starts": lambda: ("of conversations", f"{n(p['starts'])} of {n(s['convs'])}"),
+            "reply": lambda: ("usual reply", f"vs {slowest['name']}'s {dur(slowest['replyMedian'])}" if slowest and slowest is not p else "within a conversation"),
+            "last": lambda: ("of conversations", f"{n(p['lastWord'])} ended with them"),
+            "double": lambda: ("double texts", vs(get["double"])),
+            "essay": lambda: ("longer messages", f"{fixed(p['avgWords'])} words a message"),
+            "night": lambda: ("of their messages", f"sent midnight to 5 am, {vs(rate, pct)}"),
+            "laugh": lambda: ("laughs", vs(get["laugh"])),
+            "love": lambda: ("loves", vs(get["love"])),
+            "sorry": lambda: ("sorrys", vs(get["sorry"])),
+            "thanks": lambda: ("thank yous", vs(get["thanks"])),
+            "q": lambda: ("questions", vs(get["q"])),
+            "lurk": lambda: ("messages", "the fewest here"),
+            "calls": lambda: ("calls started", f"of {n(s['calls']['total'])} calls"),
+            "voice": lambda: ("voice notes", vs(get["voice"])),
+            "photo": lambda: ("photos", vs(get["photo"])),
+            "viewonce": lambda: ("view once", vs(get["viewonce"])),
+            "ghost": lambda: ("slowest reply", "in the middle of a conversation"),
+            "trend": lambda: ("a day lately", f"last {s['trend']['days']} days against before"),
+            "silence": lambda: ("no messages", f"from {fmt_date(gap['from'])}"),
+            "streak": lambda: ("in a row", f"{fmt_date(s['streak']['from'], False)} to {fmt_date(s['streak']['to'])}"),
         }
-        v["note"] = notes[vid]() if vid in notes and (p or not v.get("who")) else v["line"]
+        if vid in notes and (p or not v.get("who")):
+            v["unit"], v["note"] = notes[vid]()
+        else:
+            v["unit"], v["note"] = "", v["line"]
+        # The answer to the title: a person, or for chat-wide verdicts a short phrase.
+        if vid == "silence":
+            v["answer"] = f"{gap['by']} broke it" if gap.get("by") else "The quiet spell"
+        elif v.get("who"):
+            v["answer"] = v["who"]
+        elif vid == "trend":
+            v["answer"] = "Talking more" if s["trend"]["change"] > 0 else "Talking less"
+        else:
+            v["answer"] = {"silence": "The quiet spell", "streak": "Every day"}.get(vid, v["title"])
+
 
 
 def lede(s: dict) -> str:
