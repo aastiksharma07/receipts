@@ -4,7 +4,7 @@
 
 <p align="center"><b>Pull the receipts on any chat.</b><br>
 A private chat analyser that runs entirely on your device.<br>
-<a href="https://aastiksharma07.github.io/receipts/"><b>Open the app →</b></a></p>
+<a href="https://aastikz.me/receipts/"><b>Open the app →</b></a></p>
 
 <p align="center">
   <img src="docs/home.jpg" width="260" alt="Home screen">
