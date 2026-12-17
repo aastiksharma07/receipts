@@ -169,7 +169,8 @@ export function dur(ms) {
   if (s < 60) return Math.max(1, Math.round(s)) + ' sec';
   if (s < 3600) return Math.round(s / 60) + ' min';
   if (s < 86400) { const h = s / 3600; return (h < 10 ? h.toFixed(1).replace(/\.0$/, '') : Math.round(h)) + ' hr'; }
-  return Math.round(s / 86400) + ' days';
+  const d = Math.round(s / 86400);
+  return d + (d === 1 ? ' day' : ' days');
 }
 const fmtDate = (t, withYear = true) => new Date(t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', ...(withYear && { year: 'numeric' }) });
 const n = x => Math.round(x).toLocaleString('en-IN');

@@ -181,7 +181,7 @@ function render() {
 
   main.append(
     h('p', { class: 'lede report-lede', text: s.lede }),
-    h('p', { class: 'meta', text: `${s.source} · ${fmtDate(s.first)} to ${fmtDate(s.last)} · ${n(s.spanDays)} days` }),
+    h('p', { class: 'meta', text: `${s.source} · ${fmtDate(s.first)} to ${fmtDate(s.last)} · ${n(s.spanDays)} ${s.spanDays === 1 ? 'day' : 'days'}` }),
     h('div', { class: 'stats' },
       h('div', { class: 'stat' }, h('b', { text: n(s.total) }), h('span', { text: 'Messages' })),
       h('div', { class: 'stat' }, h('b', { text: n(s.activeDays) }), h('span', { text: 'Days talked' })),
