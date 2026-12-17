@@ -9,3 +9,5 @@ message_*.json
 __pycache__/
 *.egg-info/
 .pytest_cache/
+# Python's standard library for the browser is part of the app, not a chat export
+!vendor/pyodide/python_stdlib.zip
