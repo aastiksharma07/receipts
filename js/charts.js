@@ -157,7 +157,7 @@ export function clock(hours) {
 
 /* ---------- Weekdays ---------- */
 export function weekdays(counts) {
-  const W = 300, H = 150, B = 20, T = 18;
+  const W = 300, H = 210, B = 22, T = 20;
   const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, class: 'week', role: 'img', 'aria-label': 'Messages by day of week' });
   const max = Math.max(1, ...counts);
   const total = counts.reduce((a, b) => a + b, 0) || 1;
