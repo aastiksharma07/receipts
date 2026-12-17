@@ -7,9 +7,11 @@ A private chat analyser that runs entirely on your device.<br>
 <a href="https://aastikz.me/receipts/"><b>Open the app →</b></a></p>
 
 <p align="center">
-  <img src="docs/home.jpg" width="260" alt="Home screen">
-  <img src="docs/report.jpg" width="260" alt="Report with effort split and verdicts">
-  <img src="docs/charts.jpg" width="260" alt="Activity heatmap, monthly chart and top words">
+  <img src="docs/desktop-report.jpg" width="640" alt="Report on desktop: summary column beside the receipt and side-by-side table">
+  <img src="docs/mobile-report.jpg" width="190" alt="Report on a phone: stats strip, who sends what, effort split">
+</p>
+<p align="center">
+  <img src="docs/desktop-home.jpg" width="640" alt="Home on desktop: headline beside a drop zone">
 </p>
 
 ---
@@ -29,9 +31,9 @@ Turn on airplane mode and it still works.
 | **Verdicts** | Plain-language findings: who texts first, who replies faster, who gets the last word, the double texter, the essay writer, the night owl, who laughs, loves and apologises the most, the quiet one in a group, the longest silence and who broke it, the longest daily streak. |
 | **The receipt** | Messages, words, media, links, emojis, deleted messages, conversations, days talked, busiest day. |
 | **Side by side** | Every metric per person, including median reply time. |
-| **When you talk** | A weekday × hour heatmap, an hour-of-day chart and a month-by-month chart. |
+| **When you talk** | A weekday × hour heatmap, plus hour-of-day and month-by-month charts stacked by person. |
 | **Words and emojis** | Most used words (with English and Hinglish stop-words removed), top emojis, and each person's *signature words*. |
-| **Share image** | A 1080×1350 receipt card drawn on a canvas, ready for stories. Shares natively on phones. |
+| **Share image** | A 1080×1350 receipt card drawn on a canvas, ready for stories, with each name in its person colour. Shares natively on phones. |
 | **Hide names** | Swaps everyone for Person A, B… before you screenshot. |
 | **Period filter** | All time, last 12 months or last 30 days. |
 
@@ -71,7 +73,14 @@ Some details worth a look:
 - **Safe rendering.** Names and messages are untrusted, so they only ever reach the page through `textContent`.
 - **Zip without a library.** The zip central directory is read by hand and entries are inflated with `DecompressionStream('deflate-raw')`.
 
-The interface follows a small design language: one accent colour, hairline borders, no shadows, a 480px column and big tap targets. See [docs/DESIGN.md](docs/DESIGN.md).
+The interface follows a small design language: hairline borders, no shadows and big tap targets (see [docs/DESIGN.md](docs/DESIGN.md)).
+Like [Unfollows](https://github.com/aastiksharma07/unfollows), it adapts that language to the project: a violet brand accent, a colour for each person in the chat, ringed letter avatars, a stats strip and a dashed drop zone.
+
+It has three layouts:
+
+- **Phones:** one column, a "tap to pick" drop zone, and icon-only top bar. Save as image opens the share sheet.
+- **Tablets:** the same column, wider.
+- **Desktop:** a two-column home, and a report with a summary column beside a grid of cards. The top bar gets labelled buttons and the options sit in one row.
 
 ## Run it locally
 
