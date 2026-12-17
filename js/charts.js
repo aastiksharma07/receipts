@@ -37,8 +37,35 @@ export function heatmap(heat) {
   return svg;
 }
 
-// Messages per month.
-export function monthly(months) {
+// Draws one bar, stacked by person when series is given.
+function stack(svg, x, w, baseY, scale, total, parts, rx, tip) {
+  if (!parts) {
+    const bh = total * scale;
+    const r = el('rect', { x, y: baseY - bh, width: w, height: Math.max(total ? 1 : 0, bh), rx, class: 'bar-r' });
+    r.append(el('title', {}, tip));
+    svg.append(r);
+    return;
+  }
+  let y = baseY;
+  const g = el('g');
+  parts.forEach(({ v, cls }) => {
+    if (!v) return;
+    const bh = v * scale;
+    y -= bh;
+    g.append(el('rect', { x, y, width: w, height: bh, class: 'seg ' + cls }));
+  });
+  // Round only the top of the stack by clipping the group.
+  const id = 'c' + Math.random().toString(36).slice(2, 8);
+  const clip = el('clipPath', { id });
+  clip.append(el('rect', { x, y: baseY - total * scale, width: w, height: total * scale + rx, rx }));
+  svg.append(clip);
+  g.setAttribute('clip-path', `url(#${id})`);
+  g.append(el('title', {}, tip));
+  svg.append(g);
+}
+
+// Messages per month. series: [{ cls, values }] to stack by person.
+export function monthly(months, series) {
   const w = 360, h = 140, left = 0, bottom = 18, top = 14;
   const svg = el('svg', { viewBox: `0 0 ${w} ${h}`, role: 'img', 'aria-label': 'Messages per month' });
   const max = Math.max(1, ...months.map(m => m.n));
@@ -47,11 +74,10 @@ export function monthly(months) {
   svg.append(el('line', { x1: 0, x2: w, y1: h - bottom + 0.5, y2: h - bottom + 0.5, class: 'axis' }));
   const peak = months.reduce((a, b) => (b.n > a.n ? b : a));
   months.forEach((m, i) => {
-    const bh = (m.n / max) * (h - bottom - top);
+    const scale = (h - bottom - top) / max, bh = m.n * scale;
     const x = left + i * bw + pad / 2;
-    const r = el('rect', { x, y: h - bottom - bh, width: Math.max(1, bw - pad), height: Math.max(m.n ? 1 : 0, bh), rx: Math.min(3, (bw - pad) / 2), class: 'bar-r' });
-    r.append(el('title', {}, `${MONTHS[m.m]} ${m.y} · ${fmt(m.n)} messages`));
-    svg.append(r);
+    const parts = series && series.map(s => ({ v: s.values[i], cls: s.cls }));
+    stack(svg, x, Math.max(1, bw - pad), h - bottom, scale, m.n, parts, Math.min(3, (bw - pad) / 2), `${MONTHS[m.m]} ${m.y} · ${fmt(m.n)} messages`);
     if (m === peak) svg.append(el('text', { x: x + (bw - pad) / 2, y: h - bottom - bh - 4, 'text-anchor': 'middle' }, fmt(m.n)));
   });
   // Label the first month, last month and each January in between.
@@ -66,17 +92,15 @@ export function monthly(months) {
   return svg;
 }
 
-// Messages by hour, one row of bars.
-export function hours(hrs) {
+// Messages by hour, one row of bars, stacked by person when series is given.
+export function hours(hrs, series) {
   const w = 360, h = 80, bottom = 16;
   const svg = el('svg', { viewBox: `0 0 ${w} ${h}`, role: 'img', 'aria-label': 'Messages by hour of day' });
   const max = Math.max(1, ...hrs);
   const bw = w / 24;
   hrs.forEach((v, i) => {
-    const bh = (v / max) * (h - bottom - 4);
-    const r = el('rect', { x: i * bw + 1, y: h - bottom - bh, width: bw - 2, height: Math.max(v ? 1 : 0, bh), rx: 2, class: 'bar-r' });
-    r.append(el('title', {}, `${i}:00 · ${fmt(v)} messages`));
-    svg.append(r);
+    const parts = series && series.map(s => ({ v: s.values[i], cls: s.cls }));
+    stack(svg, i * bw + 1, bw - 2, h - bottom, (h - bottom - 4) / max, v, parts, 2, `${i}:00 · ${fmt(v)} messages`);
   });
   svg.append(el('line', { x1: 0, x2: w, y1: h - bottom + 0.5, y2: h - bottom + 0.5, class: 'axis' }));
   [['12am', 0, 'start'], ['6am', 6, 'middle'], ['12pm', 12, 'middle'], ['6pm', 18, 'middle'], ['11pm', 23, 'end']]
