@@ -35,9 +35,9 @@ function smooth(pts, floor) {
 
 function label(p, unit) {
   const d = new Date(p.t);
-  if (unit === 'month') return `${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
-  const s = `${d.getDate()} ${MONTHS[d.getMonth()]}`;
-  return unit === 'week' ? `Week of ${s}` : `${s} ${d.getFullYear()}`;
+  if (unit === 'month') return `${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+  const s = `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
+  return unit === 'week' ? `Week of ${s}` : `${s} ${d.getUTCFullYear()}`;
 }
 
 /* ---------- Activity over time: the big chart ---------- */
@@ -83,7 +83,7 @@ export function activity(series, narrow = false) {
     if (i % every && i !== points.length - 1) return;
     if (i !== points.length - 1 && points.length - 1 - i < every * 0.7) return;
     const d = new Date(p.t);
-    const t = unit === 'day' ? `${d.getDate()} ${MONTHS[d.getMonth()]}` : `${MONTHS[d.getMonth()]} ${String(d.getFullYear()).slice(2)}`;
+    const t = unit === 'day' ? `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}` : `${MONTHS[d.getUTCMonth()]} ${String(d.getUTCFullYear()).slice(2)}`;
     svg.append(el('text', { x: x(i), y: H - 6, 'text-anchor': i === 0 ? 'start' : i === points.length - 1 ? 'end' : 'middle' }, t));
   });
 

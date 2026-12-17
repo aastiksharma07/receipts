@@ -1,7 +1,5 @@
-import { parseFiles } from './parse.js';
-import { analyse, effortSplit, dur } from './stats.js';
+import * as engine from './engine.js';
 import { activity, heatmap, clock, weekdays, hourName } from './charts.js';
-import { makeSample } from './sample.js';
 import { drawCard } from './card.js';
 
 const $ = s => document.querySelector(s);
@@ -11,7 +9,18 @@ const store = {
   set: (k, v) => { try { localStorage.setItem('receipts_' + k, v); } catch {} },
 };
 const n = x => Math.round(x).toLocaleString('en-IN');
-const fmtDate = t => new Date(t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+// The Python engine keeps each message's clock time as written in the export, stored as if it
+// were UTC, so dates are always read back in UTC.
+const fmtDate = t => new Date(t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+function dur(ms) {
+  if (ms == null) return '—';
+  const s = ms / 1000;
+  if (s < 60) return Math.max(1, Math.round(s)) + ' sec';
+  if (s < 3600) return Math.round(s / 60) + ' min';
+  if (s < 86400) { const h = s / 3600; return (h < 10 ? h.toFixed(1).replace(/\.0$/, '') : Math.round(h)) + ' hr'; }
+  const d = Math.round(s / 86400);
+  return d + (d === 1 ? ' day' : ' days');
+}
 
 // Build DOM safely: names and messages are untrusted, so text only ever goes in via textContent.
 function h(tag, props, ...kids) {
@@ -25,7 +34,7 @@ function h(tag, props, ...kids) {
   return e;
 }
 
-let chat = null;       // parsed chat, memory only
+let chat = null;       // { title, source, count } of the chat open in the Python engine
 let stats = null;
 let opts = { period: store.get('period', 'all'), anon: store.get('anon', '0') === '1' };
 
@@ -71,30 +80,32 @@ const fileInput = $('#file');
 $$('[data-open]').forEach(b => b.addEventListener('click', () => fileInput.click()));
 fileInput.addEventListener('change', () => { if (fileInput.files.length) openFiles([...fileInput.files]); fileInput.value = ''; });
 
-$('#sampleBtn').addEventListener('click', () => load(() => parseFiles([{ name: 'WhatsApp Chat with Kabir.txt', text: makeSample() }])));
+$('#sampleBtn').addEventListener('click', () => load(() => engine.openSample()));
+
+// Start Python as soon as someone looks like they're about to open a chat.
+const warmUp = () => { engine.prepare().catch(() => {}); };
+['pointerenter', 'focusin', 'touchstart'].forEach(ev => $('.home-act').addEventListener(ev, warmUp, { once: true, passive: true }));
 
 async function openFiles(list) {
   await load(async () => {
     // Go by the file's bytes, not its name: Android often drops the extension.
-    const files = await Promise.all(list.map(async f => {
-      const buffer = await f.arrayBuffer();
-      const head = new Uint8Array(buffer, 0, Math.min(4, buffer.byteLength));
-      const isZip = head[0] === 0x50 && head[1] === 0x4b && head[2] === 3 && head[3] === 4;
-      return isZip ? { name: f.name, buffer } : { name: f.name, text: new TextDecoder().decode(buffer) };
-    }));
-    return parseFiles(files);
+    // The bytes go straight to Python, which tells zips from text by their first bytes.
+    const files = await Promise.all(list.map(async f => ({ name: f.name, buffer: await f.arrayBuffer() })));
+    return engine.openFiles(files);
   });
 }
 
 async function load(get) {
   $('#error').hidden = true;
-  toast('Reading the chat…');
+  toast(engine.isWarm() ? 'Reading the chat…' : 'Starting Python (first time only)…');
   try {
-    chat = await get();
-    if (!chat) throw new Error("That file doesn't look like a chat export we can read.");
-    render();
+    const opened = await get();
+    if (opened.error) throw new Error(opened.error);
+    chat = opened;
+    toast('Reading the chat…');
+    await render();
     if (location.hash === '#report') route(); else location.hash = 'report';
-    toast(`${n(chat.messages.length)} messages read`);
+    toast(`${n(stats?.total ?? chat.count)} messages read`);
   } catch (e) {
     console.error(e);
     $('#errorText').textContent = `We couldn't read that file. ${e.message || ''}`.trim();
@@ -130,25 +141,16 @@ function syncOpts() {
 $('#period').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   opts.period = b.dataset.p; store.set('period', opts.period);
-  syncOpts(); render();
+  syncOpts(); render().catch(console.error);
 });
 $('#anon').addEventListener('change', e => {
   opts.anon = e.target.checked; store.set('anon', opts.anon ? '1' : '0');
-  render(); route();
+  render().then(route).catch(console.error);
 });
 syncOpts();
 
 /* ---------- The report ---------- */
 
-function viewChat() {
-  if (!opts.anon) return chat;
-  const counts = new Map();
-  for (const m of chat.messages) counts.set(m.a, (counts.get(m.a) || 0) + 1);
-  const ranked = [...counts].sort((a, b) => b[1] - a[1]).map(([a]) => a);
-  const label = i => 'Person ' + (i < 26 ? String.fromCharCode(65 + i) : i + 1);
-  const map = new Map(ranked.map((a, i) => [a, label(i)]));
-  return { ...chat, title: 'Chat report', messages: chat.messages.map(m => ({ ...m, a: map.get(m.a) })) };
-}
 
 // Person colour classes: c1…c6 by rank, then grey for everyone else.
 const colourOf = new Map();
@@ -174,13 +176,15 @@ const minsText = sec => { const m = Math.round(sec / 60); return m >= 120 ? `${(
 
 // Phones get charts drawn for their width, so the text stays readable.
 const narrow = matchMedia('(max-width: 599px)');
-narrow.addEventListener('change', () => { if (stats && document.body.dataset.view === 'report') render(); });
+narrow.addEventListener('change', () => { if (stats && document.body.dataset.view === 'report') render().catch(console.error); });
 
-function render() {
-  const c = viewChat();
-  const last = c.messages[c.messages.length - 1].t;
-  const from = opts.period === 'all' ? -Infinity : last - +opts.period * 86400e3;
-  stats = analyse(c, { from });
+let renderSeq = 0;
+async function render() {
+  const mine = ++renderSeq;
+  const result = await engine.report(opts.period === 'all' ? null : +opts.period, opts.anon);
+  if (mine !== renderSeq) return; // a newer render started while Python was working
+  if (result?.error) throw new Error(result.error);
+  stats = result;
   const root = $('#report');
   root.replaceChildren();
   if (!stats) { root.append(h('p', { class: 'meta', text: 'No messages in this period.' })); return; }
@@ -241,7 +245,7 @@ function render() {
   main.append(block(s.people.length > 2 ? "Who's here" : 'Who sends what', { order: 20 }, share));
 
   if (duo) {
-    const e = effortSplit(s);
+    const e = s.effort;
     const [a, b] = s.people;
     const bar = h('div', { class: 'split-bar', role: 'img', 'aria-label': `${a.name} ${e[0]}%, ${b.name} ${e[1]}%` }, h('i', { class: 'c1' }), h('i', { class: 'c2' }));
     bar.children[0].style.width = e[0] + '%';
@@ -439,8 +443,8 @@ function sideBySide(s) {
 async function share() {
   if (!stats) return;
   const s = stats;
-  const range = `${new Date(s.first).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })} – ${new Date(s.last).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })}`;
-  const blob = await drawCard({ ...s, ledeNamed: s.lede }, { effort: s.people.length === 2 ? effortSplit(s) : null, range });
+  const range = `${new Date(s.first).toLocaleDateString('en-IN', { month: 'short', year: 'numeric', timeZone: 'UTC' })} – ${new Date(s.last).toLocaleDateString('en-IN', { month: 'short', year: 'numeric', timeZone: 'UTC' })}`;
+  const blob = await drawCard({ ...s, ledeNamed: s.lede }, { effort: s.people.length === 2 ? s.effort : null, range });
   const file = new File([blob], 'chat-receipt.png', { type: 'image/png' });
   if (navigator.canShare?.({ files: [file] }) && matchMedia('(pointer: coarse)').matches) {
     try { await navigator.share({ files: [file], title: 'Chat receipt' }); return; } catch (e) { if (e.name === 'AbortError') return; }
