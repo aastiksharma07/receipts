@@ -25,7 +25,10 @@ const WA_SKIP = /^(waiting for this message|this message can't be displayed|this
 // Work out what kind of non-text message a line is, or null if it is ordinary text.
 export function classifyWhatsApp(low) {
   // View-once photos and videos: desktop exports write a whole sentence instead of the media.
-  if (/^(you received a view once message|view once (photo|video|message|voice message|audio) omitted|<view once (photo|video|message|voice message) omitted>)/.test(low)) return { k: 'media', sub: 'viewonce' };
+  // Any wording, with or without 'Learn more' after it or line breaks inside it.
+  const flat = low.replace(/\s+/g, ' ').trim();
+  if (/^<?(you (received|sent) an? view[ -]once|view[ -]once (photo|video|message|voice message|audio|media)|this (photo|video|message) (can only be|was) viewed once)/.test(flat) ||
+      (/view[ -]once/.test(flat) && /only open it on your phone/.test(flat))) return { k: 'media', sub: 'viewonce' };
   const call = /^(missed )?(group )?(voice|video) call(?:[.,]?\s*(?:(\d+)\s*(sec|min|hr|hour)s?)?(?:\s*(\d+)\s*(sec|min)s?)?)?/.exec(low);
   if (call && low.length < 60) {
     const unit = u => (u === 'hr' || u === 'hour' ? 3600 : u === 'min' ? 60 : 1);

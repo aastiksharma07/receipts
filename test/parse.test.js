@@ -227,3 +227,21 @@ test('Activity series covers every message and picks a sensible unit', () => {
   assert.equal(s.replyBuckets.length, 5);
   assert.equal(s.weekdays.reduce((a, b) => a + b), s.total);
 });
+
+test('Every form of the view-once notice counts as a photo or video, never as text', async () => {
+  const forms = [
+    'You received a view once message. For added privacy, you can only open it on your phone.',
+    'You received a view once message. For added privacy, you can only open it on your phone. Learn more',
+    'You received a view once message. For added privacy, you can only open it on your phone.\nLearn more',
+    '\u200eYou received a view once message.  For added privacy,  you can only open it on your phone.',
+    'You sent a view once message. For added privacy, you can only open it on your phone.',
+    'View once photo omitted', 'view once video omitted', '<View once photo omitted>', 'View-once message',
+  ];
+  const text = forms.map((f, i) => `[01/07/26, 9:0${i}:00 PM] Ravi: ${f}`).join('\n') + '\n[01/07/26, 9:30:00 PM] Asha: i only open view once on my phone lol';
+  const c = await parseFiles([{ name: '_chat.txt', text }]);
+  assert.equal(c.messages.length, forms.length + 1);
+  for (const m of c.messages.slice(0, -1)) assert.deepEqual([m.k, m.sub, m.x], ['media', 'viewonce', '']);
+  assert.equal(c.messages.at(-1).k, 'text');
+  const s = analyse(c);
+  assert.equal(s.words, 9); // only Asha's real sentence counts as words
+});
