@@ -197,10 +197,7 @@ function render() {
   main.append(block(null, { order: 0 },
     h('p', { class: 'lede report-lede', text: s.lede }),
     h('p', { class: 'meta', text: `${s.source} · ${fmtDate(s.first)} to ${fmtDate(s.last)} · ${n(s.spanDays)} ${s.spanDays === 1 ? 'day' : 'days'}` }),
-    h('div', { class: 'stats' },
-      h('div', { class: 'stat' }, h('b', { text: n(s.total) }), h('span', { text: 'Messages' })),
-      h('div', { class: 'stat' }, h('b', { text: n(s.activeDays) }), h('span', { text: 'Days talked' })),
-      h('div', { class: 'stat hi' }, h('b', { text: s.perDay < 10 ? s.perDay.toFixed(1) : n(s.perDay) }), h('span', { text: 'A day' })))));
+    h('div', { class: 'stats' }, topStats(s).map(([v, l, hi]) => h('div', { class: hi ? 'stat hi' : 'stat' }, h('b', { text: v }), h('span', { text: l }))))));
 
   /* ---- Activity: the big chart, up front ---- */
   if (s.series.points.length > 1) {
@@ -220,13 +217,11 @@ function render() {
     ['Typical reply', dur(s.replyMedian), `${Math.round((s.replyBuckets[0] + s.replyBuckets[1]) / Math.max(1, s.replyBuckets.reduce((a, b) => a + b)) * 100)}% within 5 min`],
     s.longestConv && ['Longest conversation', `${n(s.longestConv.n)} messages`, `${fmtDate(s.longestConv.from)} · ${dur(s.longestConv.to - s.longestConv.from)}`],
     ['A conversation', `${s.avgConv.toFixed(0)} messages`, `on average, ${n(s.convs)} in all`],
-    s.trend && ['Lately', `${s.trend.change >= 0 ? '+' : '−'}${Math.round(Math.abs(s.trend.change) * 100)}%`, `last ${s.trend.days} days vs before`],
-    s.calls.total > 0 && ['Calls', n(s.calls.total), `${s.calls.seconds ? minsText(s.calls.seconds) + ' talking · ' : ''}${n(s.calls.missed)} missed`],
-    (s.mediaSubs.voice || 0) > 0 && ['Voice notes', n(s.mediaSubs.voice), `${n(s.media)} media in all`],
-    (s.mediaSubs.viewonce || 0) > 0 && ['View once', n(s.mediaSubs.viewonce), 'photos and videos'],
+    s.trend ? ['Lately', `${s.trend.change >= 0 ? '+' : '−'}${Math.round(Math.abs(s.trend.change) * 100)}%`, `last ${s.trend.days} days vs before`]
+            : ['Longest streak', `${n(s.streak.len)} ${s.streak.len === 1 ? 'day' : 'days'}`, 'in a row'],
   ].filter(Boolean);
   side.append(block('At a glance', { wide: true, order: 12 },
-    h('div', { class: 'tiles' }, tiles.map(([l, v, sub]) => h('div', { class: 'tile' }, h('span', { text: l }), h('b', { text: v }), sub && h('small', { text: sub }))))));
+    tileGrid(tiles, 'three')));
 
   /* ---- Who sends what ---- */
   const share = h('ul', { class: 'people card' },
@@ -262,71 +257,37 @@ function render() {
   side.append(block('Day and hour', { wide: true, order: 40, hint: 'Each square is an hour of the week. The outlined one is the busiest.' },
     h('div', { class: 'card chart' }, heatmap(s.heat, narrow.matches))));
   side.append(block('Around the clock', { order: 41 }, h('div', { class: 'card chart center' }, clock(s.hoursAll))));
-  side.append(block('Reply speed', { wide: true, order: 50, hint: 'How long replies take within a conversation.' }, replySpeed(s)));
+  main.append(block('Reply speed', { order: 50, hint: 'How long replies take within a conversation.' }, replySpeed(s)));
   side.append(block('Day of the week', { order: 42 }, h('div', { class: 'card chart' }, weekdays(s.weekdays))));
 
-  /* ---- Verdicts: top 8, the rest behind a button ---- */
+  /* ---- Verdicts: the same plain tiles, eight at first ---- */
   const LIMIT = 8;
-  const rows = s.verdicts.map((v, i) => {
-    let bar = null;
-    if (v.split) {
-      const [x, y] = v.split, t = x + y || 1;
-      bar = h('div', { class: 'vsplit', 'data-tip': `${s.people[0].name}: ${fmtNum(x)}\n${s.people[1].name}: ${fmtNum(y)}` },
-        h('i', { class: 'c1' }), h('i', { class: 'c2' }));
-      bar.children[0].style.flexGrow = Math.max(0.02, x / t);
-      bar.children[1].style.flexGrow = Math.max(0.02, y / t);
-    }
-    const row = h('li', { class: 'verdict' },
-      v.who ? avatar(v.who) : h('span', { class: 'avatar vicon', 'aria-hidden': 'true' }, h('span', { text: '•' })),
-      h('div', { class: 'vbody' },
-        h('div', { class: 'vtop' }, h('strong', { text: v.title }), v.stat && h('b', { class: 'vstat', text: v.stat })),
-        h('p', { text: v.line }),
-        bar));
-    if (i >= LIMIT) row.hidden = true;
-    return row;
-  });
+  const vgrid = tileGrid(s.verdicts.map(v => [v.title, v.stat || '—', v.line]));
+  const vtiles = [...vgrid.children];
+  vtiles.forEach((t, i) => { if (i >= LIMIT) t.hidden = true; });
   const more = s.verdicts.length > LIMIT && h('button', { class: 'more-btn', type: 'button', text: `Show all ${s.verdicts.length} verdicts` });
-  if (more) more.addEventListener('click', () => { rows.forEach(r => (r.hidden = false)); more.remove(); });
-  main.append(block('The verdicts', { order: 70 }, h('ul', { class: 'verdicts card' }, rows), more));
+  const settle = () => { const shown = vtiles.filter(t => !t.hidden); vtiles.forEach(t => t.classList.remove('span')); if (shown.length % 2) shown.at(-1).classList.add('span'); };
+  settle();
+  if (more) more.addEventListener('click', () => { vtiles.forEach(t => (t.hidden = false)); settle(); more.remove(); });
+  main.append(block('The verdicts', { order: 70 }, vgrid, more));
 
-  /* ---- Receipt: printed like a till slip ---- */
+  /* ---- Receipt: plain tiles, total last ---- */
   const subs = Object.entries(s.mediaSubs).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
-  const line = (label, val, sub) => h('li', { class: 'rline' },
-    h('span', { class: 'rl' }, label, sub && h('small', { text: sub })), h('span', { class: 'dots' }), h('span', { class: 'rv', text: val }));
-  const section = (title, items) => { items = items.filter(Boolean); return items.length ? h('div', { class: 'rsec' }, h('h3', { text: title }), h('ul', {}, items)) : null; };
   const restN = rest.reduce((t, p) => t + p.n, 0);
-  const slip = h('div', { class: 'card receipt' },
-    h('div', { class: 'rhead' },
-      h('span', { class: 'rbrand', text: 'Receipts' }),
-      h('strong', { text: s.title }),
-      h('small', { text: `${fmtDate(s.first)} – ${fmtDate(s.last)}` }),
-      h('small', { text: `${s.source} · printed ${new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}` })),
-    section('Messages', [
-      ...s.people.slice(0, 6).map(p => line(p.name, n(p.n), `${Math.round(p.share * 100)}%`)),
-      rest.length && line(`${rest.length} others`, n(restN)),
-    ]),
-    section('What was sent', [
-      line('Words', n(s.words)),
-      line('Emojis', n(s.emoji)),
-      line('Links', n(s.links)),
-      ...(subs.length ? subs.map(([k, v]) => line(MEDIA_NAMES[k] || k, n(v))) : [line('Media', n(s.media))]),
-      s.deleted > 0 && line('Deleted', n(s.deleted)),
-    ]),
-    s.calls.total > 0 && section('Calls', [
-      line('Calls', n(s.calls.total)),
-      s.calls.seconds > 0 && line('Talk time', minsText(s.calls.seconds)),
-      s.calls.video > 0 && line('Video calls', n(s.calls.video)),
-      line('Missed', n(s.calls.missed)),
-    ]),
-    section('Time', [
-      line('Conversations', n(s.convs)),
-      line('Days talked', n(s.activeDays), `of ${n(s.spanDays)}`),
-      s.busiest && line('Busiest day', n(s.busiest.n), fmtDate(s.busiest.date)),
-      s.streak.len > 1 && line('Longest streak', `${n(s.streak.len)} days`),
-    ]),
-    h('div', { class: 'rtotal' }, h('span', { text: 'Total messages' }), h('b', { text: n(s.total) })),
-    h('div', { class: 'rfoot' }, h('div', { class: 'barcode', 'aria-hidden': 'true' }), h('small', { text: 'Read on this device. Nothing uploaded.' })));
-  main.append(block('The receipt', { order: 80 }, slip));
+  const receipt = [
+    ...s.people.slice(0, 6).map(p => [p.name, n(p.n), `${Math.round(p.share * 100)}% of messages`]),
+    rest.length > 0 && [`${rest.length} others`, n(restN), `${Math.round(restN / s.total * 100)}% of messages`],
+    ['Words', n(s.words), `${(s.words / Math.max(1, s.total - s.media - s.deleted)).toFixed(1)} a message`],
+    ['Emojis', n(s.emoji)],
+    ...subs.map(([k, v]) => [MEDIA_NAMES[k] || k, n(v)]),
+    ['Links', n(s.links)],
+    ['Deleted', n(s.deleted)],
+    s.busiest && ['Busiest day', n(s.busiest.n), fmtDate(s.busiest.date)],
+    s.streak.len > 1 && ['Longest streak', `${n(s.streak.len)} days`, `to ${fmtDate(s.streak.to)}`],
+  ].filter(Boolean);
+  const rgrid = tileGrid(receipt);
+  rgrid.append(h('div', { class: 'tile total span' }, h('span', { text: 'Total messages' }), h('b', { text: n(s.total) })));
+  main.append(block('The receipt', { order: 80 }, rgrid));
 
   side.append(block(s.people.length > 3 ? 'Everyone' : 'Side by side', { wide: true, order: 60 }, sideBySide(s)));
 
@@ -385,6 +346,27 @@ function replySpeed(s) {
       })))));
 }
 
+// Plain tiles: label, big value, small note. An odd one out spans the row so nothing is ragged.
+function tileGrid(items, cols = 'two') {
+  const grid = h('div', { class: `tiles ${cols}` }, items.map(([l, v, sub]) => h('div', { class: 'tile' }, h('span', { text: l }), h('b', { text: v }), sub && h('small', { text: sub }))));
+  const per = cols === 'three' ? 3 : 2;
+  const extra = items.length % per;
+  if (extra) grid.lastElementChild.classList.add(extra === 1 ? 'span' : 'span2');
+  return grid;
+}
+
+// The top row: messages, days and pace, plus calls when there are any. Always rows of three.
+function topStats(s) {
+  const out = [[n(s.total), 'Messages'], [n(s.activeDays), 'Days talked'], [s.perDay < 10 ? s.perDay.toFixed(1) : n(s.perDay), 'A day', true]];
+  const c = s.calls;
+  if (c.total > 0) {
+    if (c.voice && c.video) out.push([n(c.voice), 'Voice calls'], [n(c.video), 'Video calls']);
+    else out.push([n(c.total), c.video ? 'Video calls' : 'Voice calls'], [n(c.missed), 'Missed']);
+    out.push([c.seconds ? minsText(c.seconds) : '—', 'On calls']);
+  }
+  return out;
+}
+
 function sideBySide(s) {
   const L = s.people.slice(0, 12);
   // [label, value, text, lower is better]
@@ -411,36 +393,11 @@ function sideBySide(s) {
     return low ? Math.min(...vals) : Math.max(...vals);
   };
 
-  if (L.length === 2) {
-    // Mirrored bars from the middle: the longer side wins.
-    const [a, b] = L;
-    return h('div', { class: 'card mirror' },
-      h('div', { class: 'mhead' },
-        h('span', { class: 'mwho' }, avatar(a.name, 'xs'), h('span', { class: 'ellip', text: a.name })),
-        h('span', { class: 'mwho right' }, h('span', { class: 'ellip', text: b.name }), avatar(b.name, 'xs'))),
-      metrics.map(([label, get, text, low]) => {
-        let va = get(a), vb = get(b);
-        const fin = Number.isFinite(va) && Number.isFinite(vb);
-        // For reply time the faster one gets the longer bar.
-        let wa = va, wb = vb;
-        if (low && fin) { wa = vb; wb = va; }
-        const m = Math.max(wa, wb) || 1;
-        const win = !fin || va === vb ? -1 : (low ? va < vb : va > vb) ? 0 : 1;
-        const barA = h('i', { class: 'c1' }), barB = h('i', { class: 'c2' });
-        barA.style.width = (fin ? (wa / m) * 100 : 0) + '%';
-        barB.style.width = (fin ? (wb / m) * 100 : 0) + '%';
-        return h('div', { class: 'mrow' },
-          h('b', { class: 'mv' + (win === 0 ? ' win' : ''), text: text(a) }),
-          h('span', { class: 'ml', text: label }),
-          h('b', { class: 'mv right' + (win === 1 ? ' win' : ''), text: text(b) }),
-          h('div', { class: 'mbars' }, h('div', { class: 'mbar left' }, barA), h('div', { class: 'mbar' }, barB)));
-      }));
-  }
-  if (L.length === 3) {
-    const table = h('table', { class: 'fit three' },
+  if (L.length <= 3) {
+    const table = h('table', { class: L.length === 3 ? 'fit three' : 'fit' },
       h('colgroup', {}, h('col', { class: 'col-label' }), L.map(() => h('col'))),
       h('thead', {}, h('tr', {}, h('th', { scope: 'col', text: '' }),
-        L.map(p => h('th', { scope: 'col', title: p.name }, h('span', { class: 'th-who' }, avatar(p.name, 'xs'), h('span', { class: 'ellip', text: p.name })))))),
+        L.map(p => h('th', { scope: 'col', title: p.name }, h('span', { class: 'ellip th-name', text: p.name }))))),
       h('tbody', {}, metrics.map(([label, get, text, low]) => {
         const top = best(get, low);
         return h('tr', {}, h('th', { scope: 'row', text: label }), L.map(p => h('td', { class: top !== null && get(p) === top ? 'win' : '', text: text(p) })));
@@ -450,7 +407,7 @@ function sideBySide(s) {
   // Groups: one row per person with their numbers wrapped underneath. Nothing scrolls sideways.
   const pick = ['Messages', 'Usual reply time', 'Texted first', 'Late night', 'Words a message', 'Emojis'];
   const cols = metrics.filter(([l]) => pick.includes(l));
-  return h('ul', { class: 'people card everyone' }, L.map(p => h('li', { class: 'person' }, avatar(p.name),
+  return h('ul', { class: 'people card everyone' }, L.map(p => h('li', { class: 'person' },
     h('div', { class: 'who' },
       h('div', { class: 'who-top' }, h('strong', { text: p.name }), h('b', { text: Math.round(p.share * 100) + '%' })),
       h('dl', { class: 'facts' }, cols.map(([l, get, text, low]) =>
