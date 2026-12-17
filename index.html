@@ -22,6 +22,10 @@
   <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></symbol>
   <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
   <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+  <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M2 2l20 20M8.5 16.4a5 5 0 0 1 7 0M5 12.9a10 10 0 0 1 5.2-2.8M19 12.9a10 10 0 0 0-2-1.6M12 20h0"/></symbol>
+  <symbol id="i-code" viewBox="0 0 24 24"><path d="M16 18l6-6-6-6M8 6l-6 6 6 6"/></symbol>
   <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></symbol>
 </svg>
 
@@ -29,42 +33,59 @@
   <header class="bar">
     <button class="icon-btn" id="back" aria-label="Back"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg></button>
     <h1 id="title" class="brand"><span data-brand>Receipts</span></h1>
-    <button class="icon-btn report-only" id="optsBtn" aria-label="Report options" aria-expanded="false" aria-controls="opts"><svg class="i" aria-hidden="true"><use href="#i-sliders"/></svg></button>
-    <button class="icon-btn report-only" id="shareBtn" aria-label="Save report as image"><svg class="i" aria-hidden="true"><use href="#i-share"/></svg></button>
+    <button class="icon-btn report-only" id="optsBtn" aria-label="Report options" aria-expanded="false" aria-controls="opts"><svg class="i" aria-hidden="true"><use href="#i-sliders"/></svg><span class="lbl">Options</span></button>
+    <button class="icon-btn report-only" id="shareBtn" aria-label="Save report as image"><svg class="i" aria-hidden="true"><use href="#i-share"/></svg><span class="lbl">Save image</span></button>
     <button class="icon-btn" id="themeBtn" aria-label="Switch to dark theme"><svg class="i" aria-hidden="true"><use href="#i-moon"/></svg></button>
   </header>
 
   <!-- Home -->
   <section data-v="home">
-    <p class="lede">Pull the receipts on any chat.</p>
-    <p class="intro">Open a chat export to see who texts first, who replies faster and who carries the conversation. It all happens on this device. Nothing is uploaded.</p>
+    <div class="home">
+      <div class="home-hero">
+        <p class="lede">Pull the receipts on any chat.</p>
+        <p class="intro">Open a chat export to see who texts first, who replies faster and who carries the conversation. It all happens on this device. Nothing is uploaded.</p>
+        <ul class="badges">
+          <li class="c1"><svg class="i" aria-hidden="true"><use href="#i-lock"/></svg>Nothing uploaded</li>
+          <li class="c2"><svg class="i" aria-hidden="true"><use href="#i-wifi"/></svg>Works offline</li>
+          <li class="c3"><svg class="i" aria-hidden="true"><use href="#i-code"/></svg>Open source</li>
+        </ul>
+      </div>
 
-    <div class="panel" id="error" role="alert" hidden>
-      <p id="errorText"></p>
-      <button class="btn" type="button" data-open>Try another file</button>
-      <p class="hint">Need help? See <a href="#help">how to export a chat</a>.</p>
-    </div>
+      <div class="home-act">
+        <div class="panel" id="error" role="alert" hidden>
+          <p id="errorText"></p>
+          <button class="btn" type="button" data-open>Try another file</button>
+          <p class="hint">Need help? See <a href="#help">how to export a chat</a>.</p>
+        </div>
 
-    <div class="links">
-      <button class="link-row" type="button" data-open>
-        <span><strong>Open a chat export</strong><small>WhatsApp, Telegram or Instagram · .txt, .zip or .json</small></span>
-        <svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>
-      </button>
-      <button class="link-row" type="button" id="sampleBtn">
-        <span><strong>Try a sample chat</strong><small>Meera and Kabir, 14 months, made up</small></span>
-        <svg class="i" aria-hidden="true"><use href="#i-chev"/></svg>
-      </button>
-      <a class="link-row" href="#help">
-        <span><strong>How to export a chat</strong><small>Steps for each app</small></span>
-        <svg class="i" aria-hidden="true"><use href="#i-chev"/></svg>
-      </a>
-      <a class="link-row" href="#privacy">
-        <span><strong>How your chat stays private</strong><small>No uploads · no tracking · works offline</small></span>
-        <svg class="i" aria-hidden="true"><use href="#i-chev"/></svg>
-      </a>
+        <label class="drop-zone" id="dropZone">
+          <span class="drop-ico"><svg class="i" aria-hidden="true"><use href="#i-file"/></svg></span>
+          <span class="drop-text">
+            <strong>Open a chat export</strong>
+            <small class="touch-only">Tap to pick a .txt, .zip or .json file</small>
+            <small class="mouse-only">Drop a .txt, .zip or .json file here, or click to browse</small>
+          </span>
+          <input type="file" id="file" multiple aria-label="Open a chat export">
+        </label>
+        <p class="formats"><span>WhatsApp</span><span>Telegram</span><span>Instagram</span><span>Messenger</span></p>
+
+        <div class="links">
+          <button class="link-row" type="button" id="sampleBtn">
+            <span><strong>Try a sample chat</strong><small>Meera and Kabir, 14 months, made up</small></span>
+            <svg class="i" aria-hidden="true"><use href="#i-chev"/></svg>
+          </button>
+          <a class="link-row" href="#help">
+            <span><strong>How to export a chat</strong><small>Steps for each app</small></span>
+            <svg class="i" aria-hidden="true"><use href="#i-chev"/></svg>
+          </a>
+          <a class="link-row" href="#privacy">
+            <span><strong>How your chat stays private</strong><small>No uploads · no tracking · works offline</small></span>
+            <svg class="i" aria-hidden="true"><use href="#i-chev"/></svg>
+          </a>
+        </div>
+      </div>
     </div>
-    <input type="file" id="file" multiple hidden>
-    <p class="footer">Open source on <a href="https://github.com/aastiksharma07/receipts">GitHub</a>. You can also drop a file anywhere on this page.</p>
+    <p class="foot">Open source on <a href="https://github.com/aastiksharma07/receipts">GitHub</a>. Not affiliated with WhatsApp, Telegram or Meta.</p>
   </section>
 
   <!-- Report -->
