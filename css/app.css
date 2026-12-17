@@ -274,7 +274,7 @@ body:not([data-view="report"]) .report-only { display: none; }
 @media (min-width: 960px) {
   .app { max-width: 1160px; padding-left: 40px; padding-right: 40px; }
   .bar { min-height: 76px; }
-  .bar .icon-btn:has(.lbl) { width: auto; gap: 8px; padding: 0 14px; border: 1px solid var(--line); font: inherit; font-size: 14px; font-weight: 600; }
+  .bar .icon-btn:has(.lbl) { display: inline-flex; align-items: center; width: auto; gap: 8px; padding: 0 14px; border: 1px solid var(--line); font: inherit; font-size: 14px; font-weight: 600; }
   .bar .icon-btn:has(.lbl):hover { border-color: var(--muted); background: none; }
   .bar .icon-btn:has(.lbl)[aria-expanded="true"] { border-color: var(--accent); background: var(--tint); color: var(--accent); }
   .bar .icon-btn + .icon-btn { margin-left: 4px; }
