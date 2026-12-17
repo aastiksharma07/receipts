@@ -1,6 +1,6 @@
 import { parseFiles } from './parse.js';
 import { analyse, effortSplit, dur } from './stats.js';
-import { heatmap, monthly, hours } from './charts.js';
+import { activity, heatmap, clock, weekdays, hourName } from './charts.js';
 import { makeSample } from './sample.js';
 import { drawCard } from './card.js';
 
@@ -159,9 +159,21 @@ function avatar(name, extra = '') {
   return h('span', { class: `avatar ${cls(name)} ${extra}`, 'aria-hidden': 'true' }, h('span', { text: letter }));
 }
 
-function block(title, wide, ...kids) {
-  return h('section', { class: 'blk' + (wide ? ' wide' : '') }, title && h('h2', { class: 'group-h', text: title }), ...kids);
+// A report section. order sets its place on phones, where both columns merge into one.
+function block(title, { wide = false, order = 0, hint } = {}, ...kids) {
+  const sec = h('section', { class: 'blk' + (wide ? ' wide' : '') },
+    title && h('h2', { class: 'group-h', text: title }), ...kids, hint && h('p', { class: 'hint', text: hint }));
+  sec.style.order = order;
+  return sec;
 }
+
+const MEDIA_NAMES = { photo: 'Photos', video: 'Videos', voice: 'Voice notes', sticker: 'Stickers', gif: 'GIFs', document: 'Documents', contact: 'Contacts', location: 'Locations', viewonce: 'View once', other: 'Other media' };
+const DAY_NAMES = ['Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays', 'Sundays'];
+const minsText = sec => { const m = Math.round(sec / 60); return m >= 120 ? `${(m / 60).toFixed(1).replace(/\.0$/, '')} hr` : `${m} min`; };
+
+// Phones get charts drawn for their width, so the text stays readable.
+const narrow = matchMedia('(max-width: 599px)');
+narrow.addEventListener('change', () => { if (stats && document.body.dataset.view === 'report') render(); });
 
 function render() {
   const c = viewChat();
@@ -175,24 +187,49 @@ function render() {
   const duo = s.people.length === 2;
   colourOf.clear();
   s.people.slice(0, 6).forEach((p, i) => colourOf.set(p.name, 'c' + (i + 1)));
+  const rest = s.people.slice(6);
 
-  /* ---- Summary column ---- */
   const main = h('div', { class: 'rep-main' });
+  const side = h('div', { class: 'rep-side' });
 
-  main.append(
+  /* ---- Headline ---- */
+  main.append(block(null, { order: 0 },
     h('p', { class: 'lede report-lede', text: s.lede }),
     h('p', { class: 'meta', text: `${s.source} · ${fmtDate(s.first)} to ${fmtDate(s.last)} · ${n(s.spanDays)} ${s.spanDays === 1 ? 'day' : 'days'}` }),
     h('div', { class: 'stats' },
       h('div', { class: 'stat' }, h('b', { text: n(s.total) }), h('span', { text: 'Messages' })),
       h('div', { class: 'stat' }, h('b', { text: n(s.activeDays) }), h('span', { text: 'Days talked' })),
-      h('div', { class: 'stat hi' }, h('b', { text: s.perDay < 10 ? s.perDay.toFixed(1) : n(s.perDay) }), h('span', { text: 'A day' }))),
-  );
+      h('div', { class: 'stat hi' }, h('b', { text: s.perDay < 10 ? s.perDay.toFixed(1) : n(s.perDay) }), h('span', { text: 'A day' })))));
 
-  // Who's here: doubles as the colour legend for the charts.
-  const shown = s.people.slice(0, 6);
-  const rest = s.people.slice(6);
+  /* ---- Activity: the big chart, up front ---- */
+  if (s.series.points.length > 1) {
+    const two = s.series.names.length === 2;
+    side.append(block('Activity', { wide: true, order: 10 },
+      h('div', { class: 'card chart big' },
+        h('div', { class: 'chart-head' },
+          h('span', { class: 'meta', text: `Messages per ${s.series.unit}` }),
+          two && h('div', { class: 'legend area-key' }, s.series.names.map((nm, k) => h('span', { class: k ? 'light' : 'deep' }, h('i'), nm)))),
+        activity(s.series, narrow.matches))));
+  }
+
+  /* ---- At a glance: compact facts ---- */
+  const tiles = [
+    ['Busiest hour', hourName(s.busiestHour), `${Math.round(s.hoursAll[s.busiestHour] / s.total * 100)}% of messages`],
+    ['Favourite day', DAY_NAMES[s.weekdays.indexOf(Math.max(...s.weekdays))], `${Math.round(s.weekend * 100)}% on weekends`],
+    ['Typical reply', dur(s.replyMedian), `${Math.round((s.replyBuckets[0] + s.replyBuckets[1]) / Math.max(1, s.replyBuckets.reduce((a, b) => a + b)) * 100)}% within 5 min`],
+    s.longestConv && ['Longest conversation', `${n(s.longestConv.n)} messages`, `${fmtDate(s.longestConv.from)} · ${dur(s.longestConv.to - s.longestConv.from)}`],
+    ['A conversation', `${s.avgConv.toFixed(0)} messages`, `on average, ${n(s.convs)} in all`],
+    s.trend && ['Lately', `${s.trend.change >= 0 ? '+' : '−'}${Math.round(Math.abs(s.trend.change) * 100)}%`, `last ${s.trend.days} days vs before`],
+    s.calls.total > 0 && ['Calls', n(s.calls.total), `${s.calls.seconds ? minsText(s.calls.seconds) + ' talking · ' : ''}${n(s.calls.missed)} missed`],
+    (s.mediaSubs.voice || 0) > 0 && ['Voice notes', n(s.mediaSubs.voice), `${n(s.media)} media in all`],
+    (s.mediaSubs.viewonce || 0) > 0 && ['View once', n(s.mediaSubs.viewonce), 'photos and videos'],
+  ].filter(Boolean);
+  side.append(block('At a glance', { wide: true, order: 12 },
+    h('div', { class: 'tiles' }, tiles.map(([l, v, sub]) => h('div', { class: 'tile' }, h('span', { text: l }), h('b', { text: v }), sub && h('small', { text: sub }))))));
+
+  /* ---- Who sends what ---- */
   const share = h('ul', { class: 'people card' },
-    shown.map(p => {
+    s.people.slice(0, 6).map(p => {
       const fill = h('i');
       fill.style.width = (p.share * 100).toFixed(1) + '%';
       return h('li', { class: 'person ' + cls(p.name) }, avatar(p.name),
@@ -204,7 +241,7 @@ function render() {
     rest.length > 0 && h('li', { class: 'person c0' }, avatar('+'),
       h('div', { class: 'who' }, h('strong', { text: `${rest.length} more people` }),
         h('small', { text: `${n(rest.reduce((t, p) => t + p.n, 0))} messages between them` }))));
-  main.append(block(s.people.length > 2 ? "Who's here" : 'Who sends what', false, share));
+  main.append(block(s.people.length > 2 ? "Who's here" : 'Who sends what', { order: 20 }, share));
 
   if (duo) {
     const e = effortSplit(s);
@@ -212,83 +249,80 @@ function render() {
     const bar = h('div', { class: 'split-bar', role: 'img', 'aria-label': `${a.name} ${e[0]}%, ${b.name} ${e[1]}%` }, h('i', { class: 'c1' }), h('i', { class: 'c2' }));
     bar.children[0].style.width = e[0] + '%';
     bar.children[1].style.width = e[1] + '%';
-    main.append(block('Effort split', false,
+    main.append(block('Effort split', { order: 30, hint: 'A mix of who sends more, who texts first, who replies faster and who writes more.' },
       h('div', { class: 'card split' },
         h('div', { class: 'split-names' },
-          h('span', { class: 'c1' }, h('b', { text: e[0] + '%' }), ' ' + a.name),
-          h('span', { class: 'c2' }, b.name + ' ', h('b', { text: e[1] + '%' }))),
-        bar),
-      h('p', { class: 'hint', text: 'A mix of who sends more, who texts first, who replies faster and who writes more.' })));
+          h('span', {}, h('b', { text: e[0] + '%' }), ' ' + a.name),
+          h('span', {}, b.name + ' ', h('b', { text: e[1] + '%' }))),
+        bar)));
   }
 
-  main.append(block('The verdicts', false,
-    h('div', { class: 'verdicts' }, s.verdicts.map(v => h('div', { class: 'verdict' },
-      h('div', {}, h('strong', { text: v.title }), h('p', { text: v.line })))))));
+  /* ---- When ---- */
+  side.append(block('Day and hour', { wide: true, order: 40, hint: 'Each square is an hour of the week. The outlined one is the busiest.' },
+    h('div', { class: 'card chart' }, heatmap(s.heat, narrow.matches))));
+  side.append(block('Around the clock', { order: 41 }, h('div', { class: 'card chart center' }, clock(s.hoursAll))));
+  side.append(block('Reply speed', { wide: true, order: 50, hint: 'How long replies take within a conversation.' }, replySpeed(s)));
+  side.append(block('Day of the week', { order: 42 }, h('div', { class: 'card chart' }, weekdays(s.weekdays))));
 
-  /* ---- Detail column ---- */
-  const side = h('div', { class: 'rep-side' });
+  /* ---- Verdicts: top 8, the rest behind a button ---- */
+  const LIMIT = 8;
+  const rows = s.verdicts.map((v, i) => {
+    const row = h('div', { class: 'verdict' }, h('div', {}, h('strong', { text: v.title }), h('p', { text: v.line })));
+    if (i >= LIMIT) row.hidden = true;
+    return row;
+  });
+  const more = s.verdicts.length > LIMIT && h('button', { class: 'link', type: 'button', text: `Show all ${s.verdicts.length}` });
+  if (more) more.addEventListener('click', () => { rows.forEach(r => (r.hidden = false)); more.remove(); });
+  main.append(block('The verdicts', { order: 70 }, h('div', { class: 'verdicts' }, rows), more));
 
-  const rows = [
+  /* ---- Receipt ---- */
+  const subs = Object.entries(s.mediaSubs).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+  const receiptRows = [
     ...s.people.slice(0, 6).map(p => [`Messages from ${p.name}`, n(p.n), `${Math.round(p.share * 100)}% · ${n(p.words)} words`]),
     rest.length && ['Everyone else', n(rest.reduce((t, p) => t + p.n, 0)), `${rest.length} more people`],
     ['Words', n(s.words)],
-    ['Photos, videos and files', n(s.media)],
+    ...(subs.length ? subs.map(([k, v]) => [MEDIA_NAMES[k] || k, n(v)]) : [['Media', n(s.media)]]),
     ['Links shared', n(s.links)],
     ['Emojis', n(s.emoji)],
     ['Deleted messages', n(s.deleted)],
+    s.calls.total > 0 && ['Calls', n(s.calls.total), `${s.calls.seconds ? minsText(s.calls.seconds) + ' in all · ' : ''}${n(s.calls.missed)} missed`],
     ['Conversations', n(s.convs), 'A new one starts after 6 hours of quiet'],
     ['Days you talked', n(s.activeDays), `${Math.round(s.activeDays / s.spanDays * 100)}% of all days`],
-    ['Messages a day', s.perDay.toFixed(1)],
     s.busiest && ['Busiest day', n(s.busiest.n), fmtDate(s.busiest.date)],
   ].filter(Boolean);
-  side.append(block('The receipt', false,
+  side.append(block('The receipt', { order: 80 },
     h('div', { class: 'card receipt' },
       h('div', { class: 'receipt-h' },
         h('span', {}, h('strong', { text: s.title }), h('small', { text: `${s.people.length} people · ${s.source}` })),
         h('time', { text: new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) })),
       h('table', {}, h('tbody', {},
-        rows.map(([label, val, sub]) => h('tr', {}, h('th', { scope: 'row' }, label, sub && h('small', { text: sub })), h('td', { text: val }))),
+        receiptRows.map(([label, val, sub]) => h('tr', {}, h('th', { scope: 'row' }, label, sub && h('small', { text: sub })), h('td', { text: val }))),
         h('tr', { class: 'total' }, h('th', { scope: 'row', text: 'Total messages' }), h('td', { text: n(s.total) })))))));
 
-  side.append(block(s.people.length > 3 ? 'Everyone' : 'Side by side', s.people.length >= 3, sideBySide(s)));
+  side.append(block(s.people.length > 3 ? 'Everyone' : 'Side by side', { wide: s.people.length >= 3, order: 81 }, sideBySide(s)));
 
-  // Series for stacked charts: top five people, then everyone else.
-  const top5 = s.people.slice(0, 5);
-  const others = s.people.slice(5);
-  const series = key => [
-    ...top5.map(p => ({ cls: cls(p.name), values: p[key] })),
-    others.length && { cls: 'c0', values: others.reduce((acc, p) => acc.map((v, i) => v + p[key][i]), new Array(others[0][key].length).fill(0)) },
-  ].filter(Boolean);
-  const legend = () => h('div', { class: 'legend' },
-    top5.map(p => h('span', { class: cls(p.name) }, h('i'), p.name)),
-    others.length > 0 && h('span', { class: 'c0' }, h('i'), 'Everyone else'));
-
-  const allHours = new Array(24).fill(0);
-  s.people.forEach(p => p.hours.forEach((v, i) => (allHours[i] += v)));
-  side.append(block('When you talk', false,
-    h('div', { class: 'card chart' }, heatmap(s.heat)),
-    h('p', { class: 'hint', text: 'Stronger colour means more messages at that hour.' })));
-  side.append(block('By hour', false, h('div', { class: 'card chart' }, hours(allHours, series('hours')), legend())));
-  if (s.months.length > 1) {
-    side.append(block('Month by month', true, h('div', { class: 'card chart' }, monthly(s.months, series('months')), legend())));
-  }
-
+  /* ---- Words ---- */
   if (s.topWords.length) {
-    side.append(block('Most used words', false,
+    side.append(block('Most used words', { order: 90 },
       h('div', { class: 'chips' }, s.topWords.slice(0, 18).map(([w, c]) => h('span', { class: 'chip' }, w, h('span', { text: n(c) }))))));
   }
   if (s.topEmoji.length) {
-    side.append(block('Most used emojis', false,
+    side.append(block('Most used emojis', { order: 91 },
       h('div', { class: 'chips' }, s.topEmoji.slice(0, 12).map(([e, c]) => h('span', { class: 'chip emo' }, e, h('span', { text: n(c) }))))));
   }
   const sig = s.people.slice(0, 8).filter(p => p.signature.length || p.topEmoji.length);
   if (sig.length) {
-    side.append(block('Signature words', true,
+    side.append(block('Signature words', { wide: true, order: 92, hint: 'Words each person uses far more than anyone else.' },
       h('ul', { class: 'people card' }, sig.map(p => h('li', { class: 'person' }, avatar(p.name),
         h('div', { class: 'who' },
           h('strong', { text: p.name }),
-          h('small', { text: [p.signature.map(([w]) => w).join(', '), p.topEmoji.slice(0, 3).map(([e]) => e).join(' ')].filter(Boolean).join(' · ') || '—' }))))),
-      h('p', { class: 'hint', text: 'Words each person uses far more than anyone else.' })));
+          h('small', { text: [p.signature.map(([w]) => w).join(', '), p.topEmoji.slice(0, 3).map(([e]) => e).join(' ')].filter(Boolean).join(' · ') || '—' })))))));
+  }
+  if (s.firstMessage) {
+    side.append(block('Where it started', { wide: true, order: 93 },
+      h('blockquote', { class: 'card first' },
+        h('p', { text: `“${s.firstMessage.x}”` }),
+        h('small', { text: `${s.firstMessage.a} · ${fmtDate(s.firstMessage.t)}` }))));
   }
 
   const tools = h('div', { class: 'tools' },
@@ -298,9 +332,28 @@ function render() {
   tools.querySelector('[data-share]').addEventListener('click', share);
   tools.querySelector('[data-open]').addEventListener('click', () => fileInput.click());
   tools.querySelector('[data-opts]').addEventListener('click', () => { $('#anon').click(); });
+  tools.style.order = 100;
   main.append(tools);
 
   root.append(h('div', { class: 'rep' }, main, side), h('p', { class: 'foot', text: 'Read on this device. Nothing was uploaded.' }));
+}
+
+// Reply speed as rows of bars, one bar per person (top two) per speed band.
+function replySpeed(s) {
+  const bands = ['Under a minute', '1 to 5 min', '5 to 30 min', '30 min to 2 hr', 'Longer'];
+  const who = s.people.filter(p => p.replyBuckets.some(Boolean)).slice(0, 2);
+  const pctOf = (b, i) => { const t = b.reduce((a, c) => a + c, 0) || 1; return b[i] / t; };
+  const max = Math.max(...who.flatMap(p => p.replyBuckets.map((_, i) => pctOf(p.replyBuckets, i))), 0.01);
+  return h('div', { class: 'card speed' },
+    who.length > 1 && h('div', { class: 'legend' }, who.map(p => h('span', { class: cls(p.name) }, h('i'), p.name))),
+    bands.map((band, i) => h('div', { class: 'speed-row' },
+      h('span', { class: 'speed-label', text: band }),
+      h('div', { class: 'speed-bars' }, who.map(p => {
+        const v = pctOf(p.replyBuckets, i);
+        const bar = h('i', { class: cls(p.name), 'data-tip': `${p.name}\n${Math.round(v * 100)}% of replies ${band.toLowerCase()}` });
+        bar.style.width = Math.max(1.5, (v / max) * 100) + '%';
+        return h('div', { class: 'speed-track' }, bar, h('b', { text: Math.round(v * 100) + '%' }));
+      })))));
 }
 
 function sideBySide(s) {
@@ -355,6 +408,37 @@ async function share() {
   toast('Image saved');
 }
 $('#shareBtn').addEventListener('click', share);
+
+/* ---------- Tooltips: hover with a mouse, tap on a phone ---------- */
+
+const tip = h('div', { class: 'tip', role: 'tooltip', hidden: '' });
+document.body.append(tip);
+let tipFor = null;
+function showTip(target, x, y) {
+  tipFor = target;
+  tip.replaceChildren(...target.dataset.tip.split('\n').map((line, i) => h(i ? 'span' : 'b', { text: line })));
+  tip.hidden = false;
+  const r = tip.getBoundingClientRect();
+  const left = Math.min(Math.max(8, x - r.width / 2), innerWidth - r.width - 8);
+  const top = y - r.height - 14 < 8 ? y + 18 : y - r.height - 14;
+  tip.style.left = left + 'px';
+  tip.style.top = top + 'px';
+}
+function hideTip() { tip.hidden = true; tipFor?.classList.remove('on'); tipFor = null; }
+document.addEventListener('pointermove', e => {
+  if (e.pointerType !== 'mouse') return;
+  const t = e.target.closest?.('[data-tip]');
+  if (!t) { if (tipFor) hideTip(); return; }
+  if (t !== tipFor) { tipFor?.classList.remove('on'); t.classList.add('on'); }
+  showTip(t, e.clientX, e.clientY);
+});
+document.addEventListener('click', e => {
+  const t = e.target.closest?.('[data-tip]');
+  if (!t || t === tipFor) { hideTip(); return; }
+  hideTip(); t.classList.add('on');
+  showTip(t, e.clientX, e.clientY);
+});
+addEventListener('scroll', () => { if (tipFor) hideTip(); }, { passive: true });
 
 /* ---------- Toast and keys ---------- */
 
