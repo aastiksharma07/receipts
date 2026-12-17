@@ -42,7 +42,7 @@ export function analyse(chat, { from = -Infinity, to = Infinity } = {}) {
     if (!p) {
       p = { name: a, n: 0, words: 0, chars: 0, emoji: 0, media: 0, deleted: 0, links: 0, questions: 0,
             night: 0, starts: 0, lastWord: 0, doubles: 0, replies: [], longest: 0,
-            wordMap: new Map(), emojiMap: new Map(), laugh: 0, love: 0, sorry: 0, thanks: 0, hours: new Array(24).fill(0) };
+            wordMap: new Map(), emojiMap: new Map(), monthMap: new Map(), laugh: 0, love: 0, sorry: 0, thanks: 0, hours: new Array(24).fill(0) };
       people.set(a, p);
     }
     return p;
@@ -63,6 +63,7 @@ export function analyse(chat, { from = -Infinity, to = Infinity } = {}) {
     heat[d.getDay()][d.getHours()]++;
     const mk = d.getFullYear() * 12 + d.getMonth();
     months.set(mk, (months.get(mk) || 0) + 1);
+    p.monthMap.set(mk, (p.monthMap.get(mk) || 0) + 1);
     const dk = dayKey(m.t);
     days.set(dk, (days.get(dk) || 0) + 1);
     if (d.getHours() < 5) p.night++;
@@ -140,6 +141,10 @@ export function analyse(chat, { from = -Infinity, to = Infinity } = {}) {
   const monthArr = [];
   const m0 = Math.min(...months.keys()), m1 = Math.max(...months.keys());
   for (let k = m0; k <= m1; k++) monthArr.push({ y: Math.floor(k / 12), m: k % 12, n: months.get(k) || 0 });
+  for (const p of list) {
+    p.months = monthArr.map(({ y, m }) => p.monthMap.get(y * 12 + m) || 0);
+    delete p.monthMap;
+  }
 
   const sum = key => list.reduce((s, p) => s + p[key], 0);
 

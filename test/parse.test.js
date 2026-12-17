@@ -147,3 +147,8 @@ function zip(files) {
   const b = Buffer.concat([...parts, cd, end]);
   return b.buffer.slice(b.byteOffset, b.byteOffset + b.length);
 }
+
+test('Per-person monthly counts add up to the month totals', () => {
+  const s = analyse(parseWhatsApp(makeSample(new Date(2026, 0, 1))));
+  s.months.forEach((m, i) => assert.equal(s.people.reduce((t, p) => t + p.months[i], 0), m.n));
+});
