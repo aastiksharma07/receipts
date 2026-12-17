@@ -1,12 +1,15 @@
 :root, [data-theme="light"] {
   color-scheme: light;
   --bg:#f5f6f8; --surface:#fff; --ink:#14171c; --muted:#5d6676; --line:#e1e4ea;
-  --accent:#0f766e; --on-accent:#fff; --tint:#e8f3f1; --danger:#b42318; --field:#fff;
+  --accent:#7c3aed; --on-accent:#fff; --tint:#f3eefe; --danger:#b42318; --field:#fff;
+  /* One colour per person, brightest first. Used for fills, never for body text. */
+  --p1:#7c3aed; --p2:#f97316; --p3:#db2777; --p4:#0891b2; --p5:#16a34a; --p6:#ca8a04;
 }
 [data-theme="dark"] {
   color-scheme: dark;
   --bg:#0e1013; --surface:#16191e; --ink:#e8eaee; --muted:#9aa3b0; --line:#272c34;
-  --accent:#2dd4bf; --on-accent:#04201c; --tint:#12302d; --danger:#f28b82; --field:#0e1013;
+  --accent:#a78bfa; --on-accent:#1e1046; --tint:#241a3d; --danger:#f28b82; --field:#0e1013;
+  --p1:#a78bfa; --p2:#fb923c; --p3:#f472b6; --p4:#22d3ee; --p5:#4ade80; --p6:#facc15;
 }
 
 * { box-sizing: border-box; margin: 0; }
