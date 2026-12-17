@@ -27,11 +27,13 @@ Turn on airplane mode and it still works.
 
 | | |
 |---|---|
+| **Activity** | Messages over time (by day, week or month depending on the chat's length), with each person's share, the peak marked, and a tooltip on hover or tap. |
+| **At a glance** | Busiest hour, favourite day, typical reply, longest conversation, average conversation, whether you're talking more or less lately, calls, voice notes and view once. |
 | **Effort split** | One number for who's trying harder, mixing message share, who texts first, reply speed and words written. |
-| **Verdicts** | Plain-language findings: who texts first, who replies faster, who gets the last word, the double texter, the essay writer, the night owl, who laughs, loves and apologises the most, the quiet one in a group, the longest silence and who broke it, the longest daily streak. |
-| **The receipt** | Messages, words, media, links, emojis, deleted messages, conversations, days talked, busiest day. |
+| **Verdicts** | Plain-language findings: who texts first, who replies faster, who gets the last word, the double texter, the essay writer, the night owl, who laughs, loves and apologises the most, the quiet one in a group, who calls, who sends voice notes, photos and view-once media, the slowest reply, whether you're talking more or less lately, the longest silence and who broke it, the longest daily streak. |
+| **The receipt** | Messages, words, media by type (photos, voice notes, stickers, view once…), links, emojis, deleted messages, calls, conversations, days talked, busiest day. |
 | **Side by side** | Every metric per person, including median reply time. |
-| **When you talk** | A weekday × hour heatmap, plus hour-of-day and month-by-month charts split by person. |
+| **When you talk** | A weekday × hour heatmap, a 24-hour clock, day-of-week bars and reply speed bands per person. |
 | **Words and emojis** | Most used words (with English and Hinglish stop-words removed), top emojis, and each person's *signature words*. |
 | **Share image** | A 1080×1350 receipt card drawn on a canvas, ready for stories. Shares natively on phones. |
 | **Hide names** | Swaps everyone for Person A, B… before you screenshot. |
@@ -70,6 +72,7 @@ Some details worth a look:
 - **Date-order detection.** WhatsApp writes dates in the phone's locale with no hint of the order. The parser checks for values that can only be a day or a month, and if every date is ambiguous it picks the order in which time keeps moving forward.
 - **Conversations.** A silence of 6 hours starts a new conversation. That gives "who texts first", "who gets the last word" and reply times (only counted within a conversation, using the median so one overnight gap doesn't skew it).
 - **Signature words.** Words scored by how much of their total use belongs to one person, weighted by frequency.
+- **Not every line is a message.** Calls, view-once notices ("You received a view once message…" in desktop exports) and "Waiting for this message" placeholders are recognised, so they don't inflate message or word counts. Calls are reported on their own.
 - **Safe rendering.** Names and messages are untrusted, so they only ever reach the page through `textContent`.
 - **Zip without a library.** The zip central directory is read by hand and entries are inflated with `DecompressionStream('deflate-raw')`.
 
