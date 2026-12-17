@@ -138,8 +138,8 @@
   <!-- Privacy -->
   <section data-v="privacy" class="prose">
     <h2>Your chat never leaves this device</h2>
-    <p>The file is read and counted by code running in this browser tab. There is no server to send it to: this is a plain static page.</p>
-    <p>The page also tells the browser to block every network request it might try to make (a <a href="https://developer.mozilla.org/docs/Web/HTTP/CSP">Content Security Policy</a> with <code>connect-src 'none'</code>). So even a bug could not upload your chat.</p>
+    <p>The file is read and counted by Python running in this browser tab, in a background worker (<a href="https://pyodide.org">Pyodide</a>, Python built for the browser). There is no server to send it to: this is a plain static page.</p>
+    <p>The page also tells the browser to block every network request it might try to make (a <a href="https://developer.mozilla.org/docs/Web/HTTP/CSP">Content Security Policy</a> with <code>connect-src 'none'</code>). Python itself is hosted on this site, and the worker only loads this site's own files.</p>
     <h2>Nothing is kept</h2>
     <p>The chat lives in memory only. Close or reload the tab and it is gone. Only your theme and report options are remembered.</p>
     <h2>No tracking</h2>
